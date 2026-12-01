@@ -21,7 +21,7 @@ import numpy as np
 from .. import datos
 from ..oraculo import seleccionar_por_aic
 from . import fuentes
-from .cliente import ErrorAPI, enviar_pronostico, leer_mediciones
+from .cliente import ErrorAPI, enviar_pronostico, leer_mediciones, subir_mediciones
 from .metricas import CRITERIOS_ASHRAE
 from .pronostico import a_contrato, escenario_climatologico, escenario_con_clima, pronosticar_dia
 from .validacion import ReporteValidacion, validar
@@ -212,6 +212,17 @@ def cmd_exportar(args) -> int:
     return 0
 
 
+def cmd_subir(args) -> int:
+    destino = args.destino
+    args.api = None  # los datos salen del CSV (o de la demo), no del backend
+    serie, origen = _cargar(args)
+    serie = _desde(serie, args.desde)
+    n = subir_mediciones(destino, serie, fuente=args.etiqueta)
+    dias = serie.fechas.astype("datetime64[D]")
+    print(f"{n} horas ({origen}, {dias.min()} → {dias.max()}) subidas a {destino}/api/v1/measurements/batch")
+    return 0
+
+
 def cmd_clima(args) -> int:
     c = fuentes.obtener(args.fuente, args.inicio, args.fin, args.lat, args.lon)
     salida = Path(args.salida)
@@ -267,6 +278,16 @@ def main(argv: list[str] | None = None) -> int:
     historial_clima(x)
     x.add_argument("--salida", default="analisis/datos/solarnexus_datos.csv", help="archivo CSV de salida")
     x.set_defaults(func=cmd_exportar)
+
+    s = sub.add_parser("subir", help="subir el historial (CSV) al backend, completando antes el clima")
+    s.add_argument("--csv", help="CSV horario de la UAM (sin --csv se suben los datos de demostración)")
+    s.add_argument("--destino", required=True, help="URL base del backend, p. ej. http://localhost:8000")
+    s.add_argument("--desde", help="subir solo desde esta fecha")
+    s.add_argument("--etiqueta", default="solarnexus-estadistica", help="valor del campo source de cada medición")
+    s.add_argument("--lat", type=float, default=fuentes.LAT_UAM)
+    s.add_argument("--lon", type=float, default=fuentes.LON_UAM)
+    historial_clima(s)
+    s.set_defaults(func=cmd_subir, api=None)
 
     c = sub.add_parser("clima", help="descargar clima horario de Managua a CSV (también para R)")
     c.add_argument("--fuente", required=True, choices=fuentes.FUENTES)
