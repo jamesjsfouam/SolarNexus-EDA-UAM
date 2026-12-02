@@ -147,21 +147,24 @@ export function dashboard(bateria) {
       created_at: ahora,
       points: puntos,
     },
+    // Resultado de POST /mesh/solve con RED_MESH_DEFECTO (grupos de paneles reales, hora de mediodía).
     mesh: {
       flows: [
-        { origin: 'Copérnico', destination: 'Pabellón C', energy_kwh: 60 },
-        { origin: 'Copérnico', destination: 'Biblioteca', energy_kwh: 20 },
-        { origin: 'Biblioteca', destination: 'Pabellón C', energy_kwh: 19.6 },
+        { origin: 'Parqueo del Edificio C', destination: 'Edificio N', energy_kwh: 18.9 },
+        { origin: 'Parqueo sur', destination: 'Copérnico', energy_kwh: 63.8 },
+        { origin: 'Parqueo sur', destination: 'Edificio O', energy_kwh: 49.2 },
+        { origin: 'Edificio N', destination: 'Edificio O', energy_kwh: 8.6 },
       ],
       switches_closed: [
-        { origin: 'Copérnico', destination: 'Pabellón C' },
-        { origin: 'Copérnico', destination: 'Biblioteca' },
-        { origin: 'Biblioteca', destination: 'Pabellón C' },
+        { origin: 'Parqueo del Edificio C', destination: 'Edificio N' },
+        { origin: 'Parqueo sur', destination: 'Copérnico' },
+        { origin: 'Parqueo sur', destination: 'Edificio O' },
+        { origin: 'Edificio N', destination: 'Edificio O' },
       ],
-      central_supply_kwh: { 'Copérnico': 0, 'Pabellón C': 2.6, Biblioteca: 0 },
-      curtailment_kwh: { 'Copérnico': 0, 'Pabellón C': 0, Biblioteca: 0 },
-      shadow_prices: { 'Copérnico': 0.0918, 'Pabellón C': 0.12, Biblioteca: 0.1063 },
-      total_cost: 1.06,
+      central_supply_kwh: {},
+      curtailment_kwh: { 'Parqueo del Edificio C': 19.1, 'Parqueo este': 146, 'Acceso norte': 39 },
+      shadow_prices: { 'Edificio N': 0.0102, 'Edificio O': 0.0205, 'Copérnico': 0.0174, 'Parqueo sur': 0.0102 },
+      total_cost: 1.21,
     },
   }
 }

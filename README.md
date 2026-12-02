@@ -291,6 +291,15 @@ flowchart LR
 
 Endpoint: `POST /api/v1/mesh/solve`.
 
+### Dónde están los paneles
+
+![Paneles solares del campus UAM](docs/mapa-paneles/mapa-paneles-uam.svg)
+
+Los nodos de la red son los **7 grupos de paneles reales** del campus: 13 arreglos, unos 4.428 m² y
+**≈ 708 kWp estimados** (la prensa cita 730 kW). Se sacaron del modelo 3D del proyecto Unexuam
+(OpenStreetMap) y se comprobaron uno a uno con imagen satelital; detalle en
+[`docs/mapa-paneles/`](docs/mapa-paneles/README.md). El dashboard dibuja la red sobre ese plano.
+
 ---
 
 ## Puesta en marcha
@@ -402,6 +411,7 @@ La web antigua en `src/solarnexus/web/` (`solarnexus-web`, con indicadores de so
 | `frontend/` | Dashboard React. |
 | `marca/` | Manual de marca: tokens, logos e iconos SVG. |
 | `analisis/` | Análisis econométrico en R. |
+| `docs/mapa-paneles/` | Mapa de paneles del campus (datos, SVG 3D y generador). |
 | `datos_demo/` | Excel de demostración de 365 días. |
 | `migrations/` | Migraciones Alembic. |
 | `tests/` | Pruebas con pytest. |

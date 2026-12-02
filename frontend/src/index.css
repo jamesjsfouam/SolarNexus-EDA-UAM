@@ -327,6 +327,16 @@ tbody tr:hover { background: rgba(255, 255, 255, .04); }
 .mesh-svg .enlace { stroke: var(--color-data-solar); stroke-width: 2; stroke-linecap: round; fill: none; }
 .mesh-svg .enlace.abierto { stroke: var(--color-border-strong); stroke-dasharray: 6 4; }
 .mesh-svg .enlace-dato { fill: var(--color-text); font: 400 11px var(--font-mono); paint-order: stroke; stroke: var(--color-surface-sunken); stroke-width: 4px; }
+.mesh-plano { max-width: 620px; }
+.mesh-plano .nodo-nombre { paint-order: stroke; stroke: var(--color-surface-sunken); stroke-width: 4px; stroke-linejoin: round; }
+.mesh-svg .plano-campus { fill: var(--color-surface-sunken); stroke: var(--color-border-strong); stroke-dasharray: 5 5; }
+.mesh-svg .plano-huella { fill: var(--color-border); }
+.mesh-svg .plano-panel { fill: var(--color-data-solar); fill-opacity: .28; stroke: var(--color-data-solar); stroke-width: 1; }
+.mesh-svg .nodo.consume { stroke: var(--color-accent); }
+.mesh-flujos { list-style: none; margin: var(--space-4) auto 0; padding: 0; max-width: 620px; display: grid; gap: 6px; }
+.mesh-flujos li { display: flex; justify-content: space-between; gap: var(--space-4); font-size: 14px; color: var(--color-text-2);
+  padding: 8px 12px; border-radius: var(--radius-btn); background: var(--color-surface-sunken); }
+.mesh-flujos .mono { color: var(--color-text); font-variant-numeric: tabular-nums; }
 
 /* ── Ayuda contextual (tooltip de vidrio nivel 3) ────────────────────────── */
 .ayuda { position: relative; display: inline-flex; vertical-align: middle; margin-left: 4px; }
