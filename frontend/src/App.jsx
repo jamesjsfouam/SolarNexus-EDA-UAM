@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BATERIA_DEFECTO, RED_MESH_DEFECTO, cargarDashboard, recalcularDespacho, sembrarDemo } from './api.js'
+import {
+  BATERIA_DEFECTO, RED_MESH_DEFECTO, cargarDashboard, cargarHistorialMediciones, recalcularDespacho, sembrarDemo,
+} from './api.js'
+import { docDespacho, docMediciones, docPronostico } from './exportar.js'
+import MenuExportar from './components/MenuExportar.jsx'
 import * as mock from './mock.js'
 import { fechaLocal, GLOSARIO, horaLocal, kwh, num1, pct, REGIMENES, usd } from './formato.js'
 import Ayuda from './components/Ayuda.jsx'
@@ -469,11 +473,14 @@ export default function App() {
                     <h2 id="titulo-pronostico"><IconoPronostico size={20} aria-hidden="true" />Pronóstico de 24 horas</h2>
                     <div className="sub">kWh por hora · modelo {pronostico.model_name} v{pronostico.model_version}</div>
                   </div>
-                  {fuente === 'api' && (
-                    <button className="btn btn-secundario" onClick={() => setEstadisticasAbiertas(true)} aria-haspopup="dialog">
-                      <Sigma size={18} aria-hidden="true" />Estadísticas del modelo
-                    </button>
-                  )}
+                  <div className="row-acciones">
+                    {fuente === 'api' && (
+                      <button className="btn btn-secundario" onClick={() => setEstadisticasAbiertas(true)} aria-haspopup="dialog">
+                        <Sigma size={18} aria-hidden="true" />Estadísticas del modelo
+                      </button>
+                    )}
+                    <MenuExportar obtener={() => docPronostico(pronostico)} descripcion="Exportar el pronóstico (lo esperado)" />
+                  </div>
                 </div>
                 <GraficoPronostico datos={seriePronostico} pico={pico} />
               </section>
@@ -495,9 +502,12 @@ export default function App() {
                   <h2 id="titulo-despacho"><ChartColumn size={20} aria-hidden="true" />Despacho por hora</h2>
                   <div className="sub">kWh por hora · de dónde sale la energía que consume el campus y en qué modo opera el sistema</div>
                 </div>
-                <button className="btn btn-secundario" aria-expanded={verTabla} onClick={() => setVerTabla(!verTabla)}>
-                  <Table size={18} aria-hidden="true" />{verTabla ? 'Ocultar tabla' : 'Ver tabla'}
-                </button>
+                <div className="row-acciones">
+                  <button className="btn btn-secundario" aria-expanded={verTabla} onClick={() => setVerTabla(!verTabla)}>
+                    <Table size={18} aria-hidden="true" />{verTabla ? 'Ocultar tabla' : 'Ver tabla'}
+                  </button>
+                  <MenuExportar obtener={() => docDespacho(despacho, REGIMENES)} descripcion="Exportar el plan de despacho (lo esperado)" />
+                </div>
               </div>
               <GraficoDespacho datos={serieDespacho} pico={pico} />
               {verTabla && (
@@ -551,6 +561,10 @@ export default function App() {
                       : 'Todavía no hay mediciones registradas'}
                   </div>
                 </div>
+                {serieMediciones.length > 0 && (
+                  <MenuExportar etiqueta="Exportar historial" descripcion="Exportar todas las mediciones registradas (lo medido)"
+                    obtener={async () => docMediciones(fuente === 'api' ? await cargarHistorialMediciones() : [...mediciones], campus)} />
+                )}
               </div>
               {serieMediciones.length > 0 && (
                 <div className="grid-2 interno">

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { CircleCheck, Download, OctagonAlert, RefreshCw, TriangleAlert, X } from 'lucide-react'
+import { CircleCheck, OctagonAlert, RefreshCw, TriangleAlert, X } from 'lucide-react'
 import { cargarEstadisticas } from '../api.js'
+import { docEstadisticas } from '../exportar.js'
+import MenuExportar from './MenuExportar.jsx'
 import { kwh } from '../formato.js'
 
 // Números con el formato del manual (coma decimal) y los decimales fijos de la salida de EViews.
@@ -329,15 +331,6 @@ export default function EstadisticasModelo({ abierta, onCerrar, forecastId }) {
   }, [abierta, forecastId, vigente])
   const estado = vigente ? resultado : { cargando: Boolean(abierta && forecastId) }
 
-  function descargar() {
-    const blob = new Blob([JSON.stringify(estado.d, null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `solarnexus-modelo-pronostico-${forecastId}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
   const d = estado.d
   return (
     <dialog ref={ref} className="guia estadisticas" aria-labelledby="est-titulo" onClose={onCerrar}
@@ -348,7 +341,7 @@ export default function EstadisticasModelo({ abierta, onCerrar, forecastId }) {
           <p className="sub">{d ? `Modelo 3P del pronóstico #${d.forecast_id} · ${d.modelo.nombre} v${d.modelo.version} · día ${d.fecha_pronostico}` : 'Salida de ecuación al estilo de EViews'}</p>
         </div>
         <div className="row-acciones">
-          {d && <button type="button" className="btn btn-secundario" onClick={descargar}><Download size={18} aria-hidden="true" />JSON</button>}
+          {d && <MenuExportar obtener={() => docEstadisticas(d)} descripcion="Exportar la salida estadística del modelo" />}
           <button type="button" className="btn btn-secundario" onClick={onCerrar} aria-label="Cerrar las estadísticas"><X size={18} aria-hidden="true" />Cerrar</button>
         </div>
       </div>

@@ -441,6 +441,20 @@ th .ayuda-texto { right: 0; left: auto; transform: none; }
   .guia-texto { overflow: visible; padding: var(--space-2) var(--space-4) var(--space-6); }
 }
 
+/* ── Menú Exportar (Excel, JSON, PDF) ────────────────────────────────────── */
+.exportar { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; }
+.exportar-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 260px; margin: 0; padding: 6px; list-style: none;
+  background: var(--color-surface); border: 1px solid var(--glass-3-border); border-radius: var(--radius-card); box-shadow: var(--glass-3-shadow); }
+.exportar-menu button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: var(--space-3); padding: 6px 10px; border: none;
+  border-radius: var(--radius-btn); background: none; color: var(--color-text); text-align: left; cursor: pointer; }
+.exportar-menu button:hover, .exportar-menu button:focus-visible { background: var(--color-surface-hover); }
+.exportar-menu button svg { color: var(--color-accent); flex: none; }
+.exportar-menu strong { display: block; font: 600 14px/20px var(--font-sans); }
+.exportar-menu small { display: block; font: var(--text-caption); color: var(--color-text-2); }
+.exportar-estado { position: absolute; top: calc(100% + 4px); right: 0; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  font: var(--text-caption); color: var(--color-text-2); pointer-events: none; }
+.exportar-estado svg { color: var(--color-ok); }
+
 /* ── Estadísticas del modelo (salida tipo EViews) ────────────────────────── */
 .estadisticas { width: min(1080px, calc(100vw - 32px)); max-height: min(92vh, 1000px); }
 .estadisticas .guia-cabecera { align-items: flex-start; }

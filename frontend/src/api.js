@@ -117,6 +117,17 @@ export async function sembrarDemo(forecastRunId = null) {
   })
 }
 
+/** Historial completo de mediciones (lo medido), de la más antigua a la más reciente, paginando de 1000 en 1000. */
+export async function cargarHistorialMediciones() {
+  const todas = []
+  for (;;) {
+    const lote = await request(`/measurements?limit=1000&offset=${todas.length}`)
+    todas.push(...lote)
+    if (lote.length < 1000) break
+  }
+  return todas.reverse()
+}
+
 /** Salida estadística del modelo 3P de un pronóstico, al estilo de EViews (GET /forecasts/{id}/statistics). */
 export function cargarEstadisticas(forecastRunId) {
   return request(`/forecasts/${forecastRunId}/statistics`)
