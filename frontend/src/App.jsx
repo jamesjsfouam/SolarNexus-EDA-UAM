@@ -4,6 +4,7 @@ import * as mock from './mock.js'
 import { fechaLocal, GLOSARIO, horaLocal, kwh, num1, pct, REGIMENES, usd } from './formato.js'
 import Ayuda from './components/Ayuda.jsx'
 import { DiaCampus } from './components/DiaCampus.jsx'
+import EstadisticasModelo from './components/EstadisticasModelo.jsx'
 import Guia from './components/Guia.jsx'
 import SelectorTema from './components/SelectorTema.jsx'
 import { Aurora, Logo } from './components/Marca.jsx'
@@ -12,7 +13,7 @@ import {
 } from './components/IconosMarca.jsx'
 import {
   Activity, BookOpen, Calculator, ChartColumn, CircleCheck, DatabaseZap, Menu, OctagonAlert, RefreshCw,
-  Table, TriangleAlert, WifiOff, X, Zap,
+  Sigma, Table, TriangleAlert, WifiOff, X, Zap,
 } from 'lucide-react'
 import {
   GraficoBateria, GraficoDespacho, GraficoMedicionesEnergia, GraficoPronostico, GraficoTemperatura,
@@ -242,6 +243,7 @@ export default function App() {
   const [cambio, setCambio] = useState(null) // { red: [antes, después], bateria: [antes, después] }
   const [guiaAbierta, setGuiaAbierta] = useState(false)
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const [estadisticasAbiertas, setEstadisticasAbiertas] = useState(false)
 
   useEffect(() => {
     if (!cambio) return undefined
@@ -388,6 +390,7 @@ export default function App() {
         </div>
       </header>
       <Guia abierta={guiaAbierta} onCerrar={() => setGuiaAbierta(false)} />
+      <EstadisticasModelo abierta={estadisticasAbiertas} onCerrar={() => setEstadisticasAbiertas(false)} forecastId={pronostico?.id} />
 
       <main className="app" id="contenido">
         <div className="titulo-pagina" id="resumen">
@@ -466,6 +469,11 @@ export default function App() {
                     <h2 id="titulo-pronostico"><IconoPronostico size={20} aria-hidden="true" />Pronóstico de 24 horas</h2>
                     <div className="sub">kWh por hora · modelo {pronostico.model_name} v{pronostico.model_version}</div>
                   </div>
+                  {fuente === 'api' && (
+                    <button className="btn btn-secundario" onClick={() => setEstadisticasAbiertas(true)} aria-haspopup="dialog">
+                      <Sigma size={18} aria-hidden="true" />Estadísticas del modelo
+                    </button>
+                  )}
                 </div>
                 <GraficoPronostico datos={seriePronostico} pico={pico} />
               </section>

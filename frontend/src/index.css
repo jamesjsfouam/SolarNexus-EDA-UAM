@@ -441,6 +441,56 @@ th .ayuda-texto { right: 0; left: auto; transform: none; }
   .guia-texto { overflow: visible; padding: var(--space-2) var(--space-4) var(--space-6); }
 }
 
+/* ── Estadísticas del modelo (salida tipo EViews) ────────────────────────── */
+.estadisticas { width: min(1080px, calc(100vw - 32px)); max-height: min(92vh, 1000px); }
+.estadisticas .guia-cabecera { align-items: flex-start; }
+.estadisticas .guia-cabecera .sub { margin-top: 4px; }
+.row-acciones { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.est-pestanas { display: flex; gap: var(--space-1); padding: var(--space-2) var(--space-5) 0; border-bottom: 1px solid var(--color-border); overflow-x: auto; }
+.est-pestanas button { min-height: 44px; padding: 0 var(--space-4); border: none; background: none; color: var(--color-text-2); cursor: pointer;
+  font: 500 14px/20px var(--font-sans); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--dur-1) var(--ease-standard), box-shadow var(--dur-1) var(--ease-standard); }
+.est-pestanas button:hover { color: var(--color-text); }
+.est-pestanas button.activa { color: var(--color-text); box-shadow: inset 0 -2px 0 var(--color-accent); }
+/* Flujo de bloques (no grid/flex): dentro de un contenedor con altura limitada, un hijo con overflow propio
+   (las tablas) se encogía hasta 0 px. Los bloques nunca se encogen; el espaciado va con margen. */
+.est-cuerpo { padding: var(--space-5); overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.est-cuerpo > * + * { margin-top: var(--space-4); }
+.est-cuerpo > .eq-conmutador { display: inline-flex; }
+.est-estado { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-2); padding: var(--space-6) 0; justify-content: center; }
+.eq-cabecera { display: grid; gap: 4px; padding: var(--space-4); border-radius: var(--radius-card); background: var(--plate-bg); border: 1px solid var(--color-border); font-size: 13px; }
+.eq-fila { display: flex; justify-content: space-between; gap: var(--space-4); }
+.eq-fila span:first-child { color: var(--color-text-2); }
+.eq-fila span:last-child { text-align: right; }
+.eq-conmutador { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-btn); border: 1px solid var(--color-border); background: var(--color-surface-sunken); }
+.eq-conmutador button { min-height: 36px; padding: 0 var(--space-3); border: none; border-radius: 6px; background: none; color: var(--color-text-2); cursor: pointer; font: 500 13px/1 var(--font-sans); }
+.eq-conmutador button.activo { background: var(--color-accent); color: var(--color-on-accent); }
+.eq-tabla { margin-top: 0; max-height: none; }
+.eq-tabla td.izq { text-align: left; white-space: normal; }
+.eq-tabla td.p-sig { color: var(--color-ok); font-weight: 600; }
+.eq-tabla td.p-nosig { color: var(--color-warn); font-weight: 600; }
+.eq-tabla tr.fila-elegida td { background: color-mix(in srgb, var(--color-data-threshold) 10%, transparent); }
+.eq-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-6); padding: var(--space-4);
+  border-radius: var(--radius-card); background: var(--plate-bg); border: 1px solid var(--color-border); font-size: 13px; }
+.eq-resumen > div { display: grid; gap: 4px; }
+.eq-sustituida { padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent); font-size: 12.5px; line-height: 20px; overflow-wrap: anywhere; }
+.eq-titulo { font: 600 15px/22px var(--font-sans); display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.eq-avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.eq-avisos li { display: flex; gap: var(--space-2); align-items: flex-start; color: var(--color-warn); font: var(--text-small); }
+.eq-histo { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: var(--space-4); align-items: start; }
+.eq-grafico { padding: 0; }
+.eq-correlograma td { height: 36px; }
+.ac-barra { position: relative; display: block; width: 160px; height: 12px; border-left: 0; background: linear-gradient(90deg, transparent calc(50% - .5px), var(--color-border-strong) calc(50% - .5px), var(--color-border-strong) calc(50% + .5px), transparent calc(50% + .5px)); }
+.ac-barra i { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; }
+.eq-apto { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+@media (max-width: 767px) {
+  .estadisticas { width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; margin: 0; max-width: none; }
+  .est-cuerpo { padding: var(--space-4); }
+  .eq-resumen, .eq-histo { grid-template-columns: minmax(0, 1fr); }
+  .ac-barra { width: 90px; }
+}
+
 /* ── Pie (manual, p. 37): plano y sobrio ─────────────────────────────────── */
 .pie { max-width: var(--container); margin: 0 auto; padding: var(--space-5) var(--space-6) var(--space-7); border-top: 1px solid var(--color-border);
   display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); flex-wrap: wrap; color: var(--color-text-2); font: var(--text-small); }

@@ -117,6 +117,11 @@ export async function sembrarDemo(forecastRunId = null) {
   })
 }
 
+/** Salida estadística del modelo 3P de un pronóstico, al estilo de EViews (GET /forecasts/{id}/statistics). */
+export function cargarEstadisticas(forecastRunId) {
+  return request(`/forecasts/${forecastRunId}/statistics`)
+}
+
 /** Recalcula el despacho del último pronóstico con otra configuración de batería. */
 export function recalcularDespacho(forecastRunId, battery) {
   return request('/dispatch/plan', { method: 'POST', body: { forecast_run_id: forecastRunId, battery } })
