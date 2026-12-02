@@ -117,8 +117,11 @@ function intervalo(p, slot, points, tz) {
 
 function Tile({ icono: Icono, label, valor, unidad, nota, ayuda, color }) {
   return (
-    <div className="tile vidrio">
-      <div className="label"><Icono size={18} aria-hidden="true" style={color ? { color } : undefined} />{label}{ayuda && <Ayuda texto={ayuda} etiqueta={`Qué es: ${label}`} />}</div>
+    <div className="tile vidrio" style={{ '--c': color ?? 'var(--color-accent)' }}>
+      <div className="label">
+        <span className="tile-icono"><Icono size={18} aria-hidden="true" /></span>
+        {label}{ayuda && <Ayuda texto={ayuda} etiqueta={`Qué es: ${label}`} />}
+      </div>
       <div className="valor tabular">{valor}{unidad && <span className="unidad">{unidad}</span>}</div>
       {nota && <div className="nota">{nota}</div>}
     </div>

@@ -72,7 +72,7 @@ export function GraficoPronostico({ datos, pico }) {
         { nombre: 'Generación solar', color: 'var(--s-solar)', tipo: 'line' },
         leyendaPico(pico),
       ]} />
-      <ResponsiveContainer width="100%" height={260}>
+      <ResponsiveContainer className="placa-grafico" width="100%" height={260}>
         <LineChart data={datos} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           {grid}
           {franjasPico(datos, pico)}
@@ -103,7 +103,7 @@ export function GraficoDespacho({ datos, pico }) {
         { nombre: 'Compra a la red', color: 'var(--s-red)', ayuda: GLOSARIO.sin },
         leyendaPico(pico),
       ]} />
-      <ResponsiveContainer width="100%" height={240}>
+      <ResponsiveContainer className="placa-grafico" width="100%" height={240}>
         <BarChart data={datos} margin={{ top: 8, right: 12, bottom: 0, left: 0 }} barCategoryGap={2}>
           {grid}
           {franjasPico(datos, pico)}
@@ -132,7 +132,7 @@ export function GraficoDespacho({ datos, pico }) {
 /** Energía guardada en la batería al final de cada hora. */
 export function GraficoBateria({ datos, capacidad, minimo, pico }) {
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <ResponsiveContainer className="placa-grafico" width="100%" height={200}>
       <AreaChart data={datos} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
         {grid}
         {franjasPico(datos, pico)}
@@ -186,7 +186,7 @@ export function GraficoMedicionesEnergia({ datos }) {
         { nombre: 'Consumo medido', color: 'var(--s-demanda)', tipo: 'line' },
         { nombre: 'Solar medida', color: 'var(--s-solar)', tipo: 'line' },
       ]} />
-      <ResponsiveContainer width="100%" height={200}>
+      <ResponsiveContainer className="placa-grafico" width="100%" height={200}>
         <LineChart data={datos} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
           {grid}
           <XAxis {...ejeTiempo} ticks={datos.filter((d) => d.hora % 6 === 0).map((d) => d.i)} tickFormatter={etiqueta} />
@@ -209,7 +209,7 @@ export function GraficoMedicionesEnergia({ datos }) {
 export function GraficoTemperatura({ datos }) {
   const etiqueta = (i) => datos.find((d) => d.i === i)?.corta ?? ''
   return (
-    <ResponsiveContainer width="100%" height={200}>
+    <ResponsiveContainer className="placa-grafico" width="100%" height={200}>
       <LineChart data={datos} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
         {grid}
         <XAxis {...ejeTiempo} ticks={datos.filter((d) => d.hora % 6 === 0).map((d) => d.i)} tickFormatter={etiqueta} />

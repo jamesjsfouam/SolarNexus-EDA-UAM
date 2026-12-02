@@ -43,11 +43,18 @@ export function Logo({ alto = 28, className = '' }) {
   )
 }
 
-/** Fondo aurora del manual: 5 manchas difuminadas, grano 3 % y retícula de puntos 5 %. */
+/**
+ * Fondo de marca (manual, p. 25–26): degradado azul noche, 5 manchas de aurora, retícula de puntos 5 %,
+ * grano 3 % y el isotipo gigante como marca de agua (el mismo patrón de las portadillas del manual).
+ */
 export function Aurora() {
   return (
     <div className="aurora" aria-hidden="true">
       <i /><i /><i /><i /><i />
+      <svg className="aurora-isotipo" viewBox="0 0 64 64">
+        <circle cx={SOL.cx} cy={SOL.cy} r={SOL.r} />
+        <path d={TRAZO} fill="none" strokeWidth="9" strokeLinecap="round" />
+      </svg>
       <div className="aurora-puntos" />
       <div className="aurora-grano" />
     </div>

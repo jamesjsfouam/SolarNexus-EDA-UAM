@@ -40,7 +40,8 @@
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-body { margin: 0; min-height: 100vh; overflow-x: clip; background: var(--color-bg); -webkit-font-smoothing: antialiased; }
+/* El body va transparente: con fondo sólido taparía la aurora (z-index −1). El color base lo da :root. */
+body { margin: 0; min-height: 100vh; overflow-x: clip; background: transparent; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; }
 button, input { font: inherit; color: inherit; }
 a { color: var(--color-accent); }
@@ -53,22 +54,31 @@ code { font-family: var(--font-mono); font-size: .875em; }
 .sub { color: var(--color-text-2); font: var(--text-small); }
 
 /* ── Fondo aurora (manual, p. 25–26) ─────────────────────────────────────── */
-.aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--color-bg); pointer-events: none; }
+/* Intensidad completa del manual (no la reducida "× 0,5"): los gráficos ya van sobre placa opaca,
+   así que la aurora puede lucir sin restar legibilidad. Base en degradado, no plana. */
+.aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% -10%, #1B2250 0%, transparent 60%),
+              linear-gradient(180deg, #0D1431 0%, var(--color-bg) 45%, #0B1128 100%); }
 .aurora i { position: absolute; border-radius: 50%; will-change: transform; animation: deriva 24s var(--ease-standard) infinite alternate; }
-.aurora i:nth-child(1) { left: -15%; top: -25%; width: 60vmax; height: 60vmax; background: var(--aurora-indigo); opacity: .28; filter: blur(150px); }
-.aurora i:nth-child(2) { right: -12%; top: -22%; width: 46vmax; height: 46vmax; background: var(--aurora-amber); opacity: .16; filter: blur(140px); animation-duration: 28s; animation-delay: -6s; }
-.aurora i:nth-child(3) { right: 4%; bottom: -32%; width: 54vmax; height: 54vmax; background: var(--aurora-cyan); opacity: .15; filter: blur(150px); animation-duration: 22s; animation-delay: -11s; }
-.aurora i:nth-child(4) { left: -10%; bottom: -30%; width: 48vmax; height: 48vmax; background: var(--aurora-emerald); opacity: .16; filter: blur(140px); animation-duration: 30s; animation-delay: -3s; }
-.aurora i:nth-child(5) { left: 36%; top: 30%; width: 34vmax; height: 34vmax; background: var(--aurora-violet); opacity: .06; filter: blur(160px); animation-duration: 26s; animation-delay: -15s; }
-[data-theme="light"] .aurora { background: #F4F3EF; }
-[data-theme="light"] .aurora i:nth-child(1) { opacity: .09; }
-[data-theme="light"] .aurora i:nth-child(2) { opacity: .15; }
-[data-theme="light"] .aurora i:nth-child(3) { opacity: .10; }
-[data-theme="light"] .aurora i:nth-child(4) { opacity: .09; }
-[data-theme="light"] .aurora i:nth-child(5) { opacity: .04; }
+.aurora i:nth-child(1) { left: -15%; top: -25%; width: 60vmax; height: 60vmax; background: var(--aurora-indigo); opacity: .55; filter: blur(150px); }
+.aurora i:nth-child(2) { right: -12%; top: -22%; width: 46vmax; height: 46vmax; background: var(--aurora-amber); opacity: .32; filter: blur(140px); animation-duration: 28s; animation-delay: -6s; }
+.aurora i:nth-child(3) { right: 4%; bottom: -32%; width: 54vmax; height: 54vmax; background: var(--aurora-cyan); opacity: .30; filter: blur(150px); animation-duration: 22s; animation-delay: -11s; }
+.aurora i:nth-child(4) { left: -10%; bottom: -30%; width: 48vmax; height: 48vmax; background: var(--aurora-emerald); opacity: .32; filter: blur(140px); animation-duration: 30s; animation-delay: -3s; }
+.aurora i:nth-child(5) { left: 36%; top: 30%; width: 34vmax; height: 34vmax; background: var(--aurora-violet); opacity: .12; filter: blur(160px); animation-duration: 26s; animation-delay: -15s; }
+[data-theme="light"] .aurora { background: radial-gradient(120% 80% at 50% -10%, #E6E8FF 0%, transparent 60%),
+  linear-gradient(180deg, #EEF0FA 0%, #F4F3EF 50%, #F1F5F2 100%); }
+[data-theme="light"] .aurora i:nth-child(1) { opacity: .18; }
+[data-theme="light"] .aurora i:nth-child(2) { opacity: .30; }
+[data-theme="light"] .aurora i:nth-child(3) { opacity: .20; }
+[data-theme="light"] .aurora i:nth-child(4) { opacity: .18; }
+[data-theme="light"] .aurora i:nth-child(5) { opacity: .08; }
+/* Patrón de marca: el isotipo a gran escala como marca de agua (portadillas del manual). */
+.aurora-isotipo { position: absolute; right: -14vmax; top: -6vmax; width: 70vmax; height: 70vmax; opacity: .06; fill: var(--color-accent); stroke: var(--color-accent); }
+[data-theme="light"] .aurora-isotipo { opacity: .07; }
+@media (max-width: 767px) { .aurora-isotipo { right: -40vmax; top: 4vmax; width: 110vmax; height: 110vmax; } }
 .aurora-puntos { position: absolute; inset: 0; opacity: .05; background-image: radial-gradient(#FFFFFF 1.5px, transparent 1.6px);
-  background-size: 24px 24px; -webkit-mask-image: radial-gradient(60% 70% at 50% 45%, #000, transparent);
-  mask-image: radial-gradient(60% 70% at 50% 45%, #000, transparent); }
+  background-size: 24px 24px; -webkit-mask-image: radial-gradient(60% 70% at 50% 30%, #000, transparent);
+  mask-image: radial-gradient(60% 70% at 50% 30%, #000, transparent); }
 [data-theme="light"] .aurora-puntos { background-image: radial-gradient(#191919 1.5px, transparent 1.6px); }
 .aurora-grano { position: absolute; inset: 0; opacity: .03; mix-blend-mode: overlay; background-image: url('../../marca/svg/grain.svg'); }
 @keyframes deriva { to { transform: translate(6%, -4%) scale(1.08); } }
@@ -122,9 +132,11 @@ code { font-family: var(--font-mono); font-size: .875em; }
   transition: background-color var(--dur-1) var(--ease-standard), border-color var(--dur-1) var(--ease-standard), transform var(--dur-1) var(--ease-standard); }
 .btn:hover { background: var(--color-surface-hover); }
 .btn:active { transform: scale(.98); }
-.btn-primary { background: var(--color-accent); border-color: transparent; color: var(--color-on-accent); }
-.btn-primary:hover { background: var(--color-accent-hover); }
-.btn-primary:active { background: var(--color-accent-active); }
+/* Botón principal con el degradado de marca (manual, p. 14 y 16): #2563EB → #7C3AED con texto blanco, 5,2–5,7:1. */
+.btn-primary { background: linear-gradient(135deg, #2563EB, #7C3AED); border-color: transparent; color: #FFFFFF;
+  box-shadow: 0 6px 20px rgba(99, 102, 241, .35); }
+.btn-primary:hover { background: linear-gradient(135deg, #1F57D6, #6D28D9); }
+.btn-primary:active { background: linear-gradient(135deg, #1B4FC4, #5B21B6); }
 .btn-vidrio { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .btn-vidrio:hover { background: rgba(255, 255, 255, .14); }
 [data-theme="light"] .btn-vidrio { background: rgba(255, 255, 255, .6); border-color: var(--color-border); }
@@ -165,17 +177,30 @@ code { font-family: var(--font-mono); font-size: .875em; }
 @media (max-width: 767px) { .titulo-pagina h1 { font: var(--text-h2); letter-spacing: -.02em; } }
 
 /* ── Superficies ─────────────────────────────────────────────────────────── */
-/* Gráficos y tablas van sobre placa opaca (manual, p. 29); .vidrio = vidrio nivel 2 para lo que no es gráfico. */
-.card { background: var(--plate-bg); border: 1px solid var(--color-border); border-radius: var(--radius-panel); padding: var(--space-5);
-  min-width: 0; }
+/* Niveles del manual (p. 28–29): cada sección es vidrio nivel 1 (panel) y lo que lleva datos —gráfico,
+   tabla, cielo, red— va dentro sobre placa opaca. Así la aurora se ve, y los datos siguen legibles. */
+.card { position: relative; min-width: 0; padding: var(--space-5) var(--space-6) var(--space-6); border-radius: var(--radius-glass);
+  background: var(--glass-1-bg); border: 1px solid var(--glass-1-border); box-shadow: var(--glass-1-shadow);
+  -webkit-backdrop-filter: var(--blur-glass-1); backdrop-filter: var(--blur-glass-1); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .card { background: var(--color-surface); } }
+.placa-grafico, .card .tabla-scroll, .card .mesh-svg { background: var(--plate-bg); border: 1px solid var(--color-border); border-radius: var(--radius-panel); }
+.placa-grafico { overflow: hidden; }
+.card .mesh-svg { max-width: none; }
 .card.vidrio, .tile.vidrio { background: var(--glass-2-bg); border-color: var(--glass-2-border); box-shadow: var(--glass-2-shadow);
   -webkit-backdrop-filter: var(--blur-glass-2); backdrop-filter: var(--blur-glass-2); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .card.vidrio, .tile.vidrio { background: var(--color-surface); }
 }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); flex-wrap: wrap; }
-.card h2 { font: var(--text-h4); letter-spacing: -.01em; display: flex; align-items: center; gap: var(--space-2); }
-.card h2 svg { color: var(--color-text-2); flex: none; }
+.card h2 { font: var(--text-h4); letter-spacing: -.01em; display: flex; align-items: center; gap: var(--space-3); }
+/* Forma de marca: el icono de cada sección dentro de una baldosa redondeada teñida con su color de dato. */
+.card h2 > svg:first-child { --c: var(--color-accent); box-sizing: content-box; padding: 9px; flex: none; border-radius: var(--radius-card);
+  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+#titulo-dia > svg:first-child { --c: var(--color-data-threshold); }
+#titulo-pronostico > svg:first-child { --c: var(--color-data-demand); }
+#titulo-bateria > svg:first-child, #titulo-despacho > svg:first-child { --c: var(--color-data-battery); }
+#titulo-mediciones > svg:first-child { --c: var(--color-data-grid); }
+#titulo-mesh > svg:first-child { --c: var(--color-data-solar); }
 .card h3 { font: 600 15px/22px var(--font-sans); margin-bottom: var(--space-2); }
 .card .sub { margin-top: 4px; }
 @media (max-width: 767px) { .card { padding: var(--space-4); } }
@@ -185,7 +210,15 @@ code { font-family: var(--font-mono); font-size: .875em; }
 @media (max-width: 1023px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Resultado principal ─────────────────────────────────────────────────── */
-.protagonista { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-6); }
+.protagonista { position: relative; display: flex; align-items: center; gap: var(--space-5); padding: var(--space-6); overflow: hidden; }
+/* Borde con el degradado de marca (azul → púrpura) y un halo ámbar del sol: es la pieza principal de la página. */
+.protagonista::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(120deg, var(--logo-grad-start), var(--logo-grad-end) 45%, transparent 75%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.protagonista::after { content: ""; position: absolute; right: -80px; top: -120px; width: 320px; height: 320px; border-radius: 50%;
+  background: var(--aurora-amber); opacity: .16; filter: blur(60px); pointer-events: none; }
+.protagonista > * { position: relative; z-index: 1; }
 .protagonista-icono { width: 56px; height: 56px; flex: none; border-radius: 50%; display: grid; place-items: center;
   color: var(--color-data-battery); background: color-mix(in srgb, var(--color-data-battery) 14%, transparent); }
 .protagonista-titulo { font: var(--text-h3); letter-spacing: -.015em; }
@@ -210,7 +243,13 @@ code { font-family: var(--font-mono); font-size: .875em; }
 .tile:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, .22); }
 @media (prefers-reduced-motion: reduce) { .tile:hover { transform: none; } }
 .tile .label { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; color: var(--color-text-2); font: 500 13px/18px var(--font-sans); }
-.tile .label svg { color: var(--color-text-2); flex: none; }
+.tile .label .ayuda svg { color: var(--color-text-2); }
+.tile-icono { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--radius-card); color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+.tile { position: relative; overflow: hidden; }
+/* Brillo del color de dato en la esquina: la aurora dentro de la tarjeta. */
+.tile::after { content: ""; position: absolute; right: -40px; top: -40px; width: 120px; height: 120px; border-radius: 50%; pointer-events: none;
+  background: var(--c); opacity: .16; filter: blur(30px); }
 .tile .valor { font: var(--text-kpi); letter-spacing: -.02em; margin-top: var(--space-2); }
 .tile .unidad { font: 500 16px/1 var(--font-mono); color: var(--color-text-2); margin-left: 6px; }
 .tile .nota { color: var(--color-text-2); font: var(--text-small); margin-top: 4px; }
