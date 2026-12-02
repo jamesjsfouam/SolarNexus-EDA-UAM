@@ -120,11 +120,11 @@ desarrollo». La sesión se guarda en `sessionStorage` (o `localStorage` con «R
 
 ## Datos
 
-Con la API vacía, el botón «Cargar demo» siembra 48 h de mediciones, un pronóstico y su despacho.
+El consumo se importa (no se lee de los medidores). Con la API vacía, el botón «Cargar demo» siembra 48 h de mediciones, un pronóstico y su despacho.
 Para un año completo, importa el Excel de demostración desde la raíz del repositorio:
 
 ```bash
-python -m estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx
+python -m solarnexus.estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx --destino http://localhost:8000
 ```
 
 La tabla de columnas obligatorias está en el README de la raíz («Datos que hay que importar»).
