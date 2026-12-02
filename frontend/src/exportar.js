@@ -49,6 +49,13 @@ function descargar(blob, nombre) {
 }
 
 // ── JSON ─────────────────────────────────────────────────────────────────────
+function aTablasJson(tablas) {
+  return Object.fromEntries(tablas.map((t) => [t.clave, {
+    unidades: Object.fromEntries(t.columnas.filter((c) => c.unidad).map((c) => [c.clave, c.unidad])),
+    filas: t.filas.map((f) => Object.fromEntries(t.columnas.map((c) => [c.clave, f[c.clave] ?? null]))),
+  }]))
+}
+
 function aJson(doc) {
   const cuerpo = {
     conjunto: doc.archivo,
@@ -57,12 +64,7 @@ function aJson(doc) {
     generado: new Date().toISOString(),
     zona_horaria_original: 'UTC (ISO 8601)',
     metadatos: Object.fromEntries(doc.metadatos),
-    ...(doc.json ?? {
-      tablas: Object.fromEntries(doc.tablas.map((t) => [t.clave, {
-        unidades: Object.fromEntries(t.columnas.filter((c) => c.unidad).map((c) => [c.clave, c.unidad])),
-        filas: t.filas.map((f) => Object.fromEntries(t.columnas.map((c) => [c.clave, f[c.clave] ?? null]))),
-      }])),
-    }),
+    ...(doc.json ?? { tablas: aTablasJson(doc.tablas) }),
   }
   descargar(new Blob([JSON.stringify(cuerpo, null, 2)], { type: 'application/json' }), nombreArchivo(doc, 'json'))
 }
@@ -256,19 +258,29 @@ export function docMediciones(mediciones, campus) {
   }
 }
 
-/** Lo esperado: pronóstico de demanda y generación solar. */
-export function docPronostico(pronostico) {
+/**
+ * Lo esperado: pronóstico de demanda y generación solar. Si se pasan las estadísticas del modelo
+ * (`GET /forecasts/{id}/statistics`), se añaden sus tablas (ecuación, estadísticos, pruebas, Tb,
+ * correlograma y evaluación) detrás del pronóstico horario, y en JSON el informe completo.
+ */
+export function docPronostico(pronostico, estadisticas = null) {
+  const est = estadisticas ? docEstadisticas(estadisticas) : null
+  const tablaPronostico = {
+    clave: 'pronostico', nombre: 'Pronóstico horario',
+    columnas: [col('interval_start', 'Hora', 'fecha'), col('demand_kwh', 'Demanda prevista', 'num', 'kWh', 2),
+      col('pv_generation_kwh', 'Generación solar prevista', 'num', 'kWh', 2),
+      col('probability_within_margin', 'Prob. dentro del margen', 'pct', null, 1)],
+    filas: pronostico.points,
+  }
+  const tablas = [tablaPronostico, ...(est?.tablas ?? [])]
   return {
     archivo: `pronostico-${pronostico.id}`, titulo: `Pronóstico #${pronostico.id}`, naturaleza: 'esperado',
     metadatos: [['Modelo', `${pronostico.model_name} v${pronostico.model_version}`],
-      ['Generado', horaLocal(pronostico.generated_at).texto], ['Notas', pronostico.notes ?? '—']],
-    tablas: [{
-      clave: 'pronostico', nombre: 'Pronóstico horario',
-      columnas: [col('interval_start', 'Hora', 'fecha'), col('demand_kwh', 'Demanda prevista', 'num', 'kWh', 2),
-        col('pv_generation_kwh', 'Generación solar prevista', 'num', 'kWh', 2),
-        col('probability_within_margin', 'Prob. dentro del margen', 'pct', null, 1)],
-      filas: pronostico.points,
-    }],
+      ['Generado', horaLocal(pronostico.generated_at).texto], ['Notas', pronostico.notes ?? '—'],
+      ...(est ? est.metadatos : [['Estadísticas del modelo', 'No disponibles para este pronóstico']])],
+    tablas,
+    // En JSON: las tablas como en el resto de conjuntos y, además, el informe estadístico completo.
+    ...(estadisticas ? { json: { tablas: aTablasJson(tablas), informe_modelo: estadisticas } } : {}),
   }
 }
 

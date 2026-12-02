@@ -178,7 +178,7 @@ function Ajuste({ d }) {
       <div className="t-row"><span>Residuo</span><span>{kwh(payload[0].payload.residuo)} kWh</span></div></div>) : null
   return (
     <>
-      <p className="sub">Consumo diario real y ajustado por el modelo (kWh, con la corrección de Duan) y su residuo. Dos gráficos con el mismo eje X: el manual no admite dos ejes Y.</p>
+      <p className="sub">Consumo diario real y ajustado por el modelo (kWh, con la corrección de Duan) y su residuo.</p>
       <ul className="legend">
         <li><span className="sw line" style={{ background: 'var(--s-demanda)' }} />Real</li>
         <li><span className="sw line" style={{ background: 'var(--color-accent)', backgroundImage: 'none' }} />Ajustado (discontinua)</li>

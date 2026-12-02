@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  BATERIA_DEFECTO, RED_MESH_DEFECTO, cargarDashboard, cargarHistorialMediciones, recalcularDespacho, sembrarDemo,
+  BATERIA_DEFECTO, RED_MESH_DEFECTO, cargarDashboard, cargarEstadisticas, cargarHistorialMediciones, recalcularDespacho, sembrarDemo,
 } from './api.js'
 import { docDespacho, docMediciones, docPronostico } from './exportar.js'
 import MenuExportar from './components/MenuExportar.jsx'
@@ -479,7 +479,8 @@ export default function App() {
                         <Sigma size={18} aria-hidden="true" />Estadísticas del modelo
                       </button>
                     )}
-                    <MenuExportar obtener={() => docPronostico(pronostico)} descripcion="Exportar el pronóstico (lo esperado)" />
+                    <MenuExportar obtener={async () => docPronostico(pronostico, fuente === 'api' ? await cargarEstadisticas(pronostico.id).catch(() => null) : null)}
+                      descripcion="Exportar el pronóstico (lo esperado) con las estadísticas del modelo" />
                   </div>
                 </div>
                 <GraficoPronostico datos={seriePronostico} pico={pico} />
@@ -605,7 +606,7 @@ export default function App() {
       </main>
 
       <footer className="pie">
-        <div className="pie-marca"><Logo alto={24} /><span>Pronóstico energético del campus · Managua</span></div>
+        <div className="pie-marca"><Logo alto={24} /></div>
         <p className="mono">
           {pronostico?.generated_at
             ? `Pronóstico generado el ${new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(pronostico.generated_at))}`

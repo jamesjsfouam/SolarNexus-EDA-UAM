@@ -47,25 +47,42 @@ pronóstico sin duplicarlo.
 ## Comandos
 
 ```bash
-npm run dev
-npm run lint
-npm run build
-npm run preview
+npm run dev       # servidor de desarrollo
+npm run lint      # oxlint
+npm run build     # compilación de producción
+npm run preview   # sirve la compilación
 ```
+
+## Trabajo en equipo
+
+- Una rama por tarea, creada desde la rama de integración vigente: `feat/…`, `fix/…`, `docs/…`
+  (no `frontend/…`: ya existe una rama llamada `frontend`).
+- Commits con el formato `tipo(ámbito): descripción` (`feat(frontend): …`, `fix(api): …`).
+- Antes de abrir el PR: `npm run lint` y `npm run build` sin errores; en el backend, `pytest`.
+- Todo entra por PR revisado; nada de `push --force` a ramas compartidas.
+- No se suben `.env`, bases `*.db` ni `.claude/`.
 
 ## Estructura
 
 | Archivo | Contenido |
 | --- | --- |
-| `src/api.js` | Cliente HTTP, manejo de errores, batería y red Mesh |
+| `src/main.jsx` | Punto de entrada: tokens de marca, estilos y `<Raiz />` |
+| `src/Raiz.jsx` | Enrutado por hash (`#/login`) y sesión guardada |
+| `src/App.jsx` | Panel principal: resumen, pronóstico, despacho, mediciones y red DC |
+| `src/api.js` | Cliente HTTP, errores, login, historial, estadísticas y recálculo del despacho |
+| `src/exportar.js` | Exportación a Excel, JSON y PDF de cada conjunto de datos |
 | `src/mock.js` | Datos sintéticos para modo sin API |
-| `src/formato.js` | Formato de horas y números, regímenes y glosario |
+| `src/formato.js` | Formato de horas y números (es-NI), regímenes y glosario |
+| `src/components/Login.jsx` | Pantalla de inicio de sesión |
+| `src/components/EstadisticasModelo.jsx` | Salida estadística del modelo 3P al estilo de EViews |
+| `src/components/MenuExportar.jsx` | Botón «Exportar» con menú de formatos accesible |
+| `src/components/Marca.jsx`, `IconosMarca.jsx` | Logo, fondo aurora e iconos propios del dominio |
+| `src/components/SelectorTema.jsx` | Selector de tema oscuro / claro |
 | `src/components/Graficos.jsx` | Gráficos horarios de demanda, despacho, batería y mediciones (Recharts) |
 | `src/components/DiaCampus.jsx` | "El día del campus" (cielo de 24 h) y tramos de operación con nombre |
 | `src/components/Ayuda.jsx` | Ícono de ayuda con la explicación de cada término técnico |
 | `src/components/RedMesh.jsx` | Diagrama y tabla de red Mesh DC |
-| `src/App.jsx` | Panel principal, resultado del pico, formulario de batería y esqueleto de carga |
-| `vite.config.js` | Proxy local para API y encabezado de servicio opcional |
+| `vite.config.js` | Proxy local para la API, encabezado de servicio opcional y acceso a `../marca` |
 
 ## Diseño
 
@@ -101,12 +118,39 @@ Mientras tanto el acceso es opcional. Con `VITE_REQUIERE_LOGIN=true` el dashboar
 sesión; en desarrollo, si el endpoint no existe, la pantalla lo dice y ofrece «Continuar en modo
 desarrollo». La sesión se guarda en `sessionStorage` (o `localStorage` con «Recordar este equipo»).
 
+## Datos
+
+Con la API vacía, el botón «Cargar demo» siembra 48 h de mediciones, un pronóstico y su despacho.
+Para un año completo, importa el Excel de demostración desde la raíz del repositorio:
+
+```bash
+python -m estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx
+```
+
+La tabla de columnas obligatorias está en el README de la raíz («Datos que hay que importar»).
+
+## Estadísticas del modelo
+
+En Pronóstico, «Estadísticas del modelo» abre la salida al estilo de EViews que sirve
+`GET /api/v1/forecasts/{id}/statistics`: ecuación con errores MCO y HAC (Newey-West), estadísticos
+de la regresión, pruebas de residuos, correlograma, real vs. ajustado, selección de la temperatura
+base y evaluación ASHRAE 14. Solo aparece con datos de la API.
+
 ## Exportar
 
-Pronóstico y despacho (lo esperado), el historial de mediciones (lo medido) y las estadísticas del
-modelo se exportan a Excel, JSON o PDF desde el botón «Exportar» de cada sección (`src/exportar.js`).
-Cada formato adapta la forma de los datos: JSON con valores crudos y fechas UTC, Excel con celdas
-tipadas en hora de Managua y PDF como informe legible (un historial largo se resume por día).
+Cada sección tiene un botón «Exportar» a Excel, JSON o PDF (`src/exportar.js`):
+
+| Sección | Naturaleza | Contenido |
+| --- | --- | --- |
+| Pronóstico | esperado | Pronóstico horario **y las tablas estadísticas del modelo** (ecuación, estadísticos, pruebas, Tb, correlograma, evaluación) |
+| Despacho | esperado | Plan horario de la batería con régimen, red, solar y estado de carga |
+| Mediciones | medido | Historial completo de mediciones horarias |
+| Estadísticas del modelo | modelo | Solo la salida estadística |
+
+Cada formato adapta la forma de los datos: JSON con valores crudos, fechas UTC y, en el pronóstico,
+el informe estadístico completo (`informe_modelo`); Excel con celdas tipadas en hora de Managua y una
+hoja por tabla; PDF como informe legible (un historial largo se resume por día). Si la API no puede
+calcular las estadísticas, el pronóstico se exporta solo y los metadatos lo indican.
 
 ## Clima
 
