@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  BATERIA_DEFECTO, RED_MESH_DEFECTO, cargarDashboard, cargarEstadisticas, cargarHistorialMediciones, recalcularDespacho, sembrarDemo,
+  BATERIA_DEFECTO, PLANO_MESH, RED_MESH_DEFECTO, cargarDashboard, cargarEstadisticas, cargarHistorialMediciones, recalcularDespacho, sembrarDemo,
 } from './api.js'
 import { docDespacho, docMediciones, docPronostico } from './exportar.js'
 import MenuExportar from './components/MenuExportar.jsx'
@@ -587,12 +587,12 @@ export default function App() {
                   <div>
                     <h2 id="titulo-mesh"><IconoNodoDC size={20} aria-hidden="true" />Red mesh DC<Ayuda texto={GLOSARIO.redMesh} etiqueta="Qué es la red mesh DC" /></h2>
                     <div className="sub">
-                      Intercambio directo entre edificios (red de ejemplo) · costo del intervalo {usd(mesh.total_cost)} ·
+                      Los {RED_MESH_DEFECTO.nodes.length} grupos de paneles del campus en su lugar real, en una hora de mediodía · costo {usd(mesh.total_cost)} ·
                       λ = precio sombra<Ayuda texto={GLOSARIO.precioSombra} etiqueta="Qué es el precio sombra" />
                     </div>
                   </div>
                 </div>
-                <RedMesh red={RED_MESH_DEFECTO} resultado={mesh} />
+                <RedMesh red={RED_MESH_DEFECTO} resultado={mesh} plano={PLANO_MESH} />
               </section>
             )}
           </>

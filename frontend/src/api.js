@@ -1,6 +1,7 @@
 // Cliente de la API de C. Santana (docs/API_CONTRACT.md, rama C.santana).
 // Si la API no responde, el dashboard usa datos de ejemplo con el mismo formato.
 import * as mock from './mock.js'
+import PANELES from '../../docs/mapa-paneles/paneles-uam.json'
 
 // Por defecto la misma ruta del sitio: en desarrollo el proxy de Vite la reenvía al back (vite.config.js).
 const BASE = (import.meta.env.VITE_API_URL ?? '/api/v1').replace(/\/+$/, '')
@@ -51,20 +52,39 @@ export const BATERIA_DEFECTO = {
   delta: 0.1,
 }
 
-// Red mesh de ejemplo; se reemplaza cuando el back defina los edificios reales.
+// Red mesh DC sobre los paneles reales del campus (docs/mapa-paneles): un nodo por grupo de paneles.
+// Genera lo que daría una hora de mediodía (0,8 kWh por kWp estimado); las demandas son de ejemplo
+// hasta que haya medición por edificio. Las cubiertas de parqueo solo generan.
+const DEMANDA_MEDIODIA = { 'Edificio N': 150, 'Edificio O': 90, 'Copérnico': 120 }
+const ENLACES_MESH = [
+  ['Parqueo este', 'Edificio N'], ['Parqueo del Edificio C', 'Edificio N'], ['Acceso norte', 'Edificio N'],
+  ['Parqueo sur', 'Edificio N'], ['Parqueo sur', 'Copérnico'], ['Parqueo sur', 'Edificio O'],
+  ['Edificio N', 'Edificio O'], ['Edificio N', 'Copérnico'], ['Copérnico', 'Edificio O'],
+]
+const centroGrupo = Object.fromEntries(PANELES.grupos.map((g) => [g.nombre, g.centro]))
+const distancia = (a, b) => Math.hypot(centroGrupo[a].x - centroGrupo[b].x, centroGrupo[a].y - centroGrupo[b].y)
+
 export const RED_MESH_DEFECTO = {
-  nodes: [
-    { name: 'Copérnico', generation_kwh: 120, demand_kwh: 40 },
-    { name: 'Pabellón C', generation_kwh: 10, demand_kwh: 90 },
-    { name: 'Biblioteca', generation_kwh: 30, demand_kwh: 30 },
-  ],
-  links: [
-    { origin: 'Copérnico', destination: 'Pabellón C', capacity_kwh: 60, transfer_cost_per_kwh: 0.02, loss_fraction: 0.03, switch_cost: 0 },
-    { origin: 'Copérnico', destination: 'Biblioteca', capacity_kwh: 60, transfer_cost_per_kwh: 0.01, loss_fraction: 0.02, switch_cost: 0 },
-    { origin: 'Biblioteca', destination: 'Pabellón C', capacity_kwh: 60, transfer_cost_per_kwh: 0.01, loss_fraction: 0.02, switch_cost: 0 },
-  ],
+  nodes: PANELES.grupos.map((g) => ({
+    name: g.nombre,
+    generation_kwh: Math.round(g.kwp_estimado * 0.8),
+    demand_kwh: DEMANDA_MEDIODIA[g.nombre] ?? 0,
+  })),
+  // Costo y pérdidas crecen con la distancia del cable DC (≈ 1 % de pérdida cada 100 m).
+  links: ENLACES_MESH.map(([origin, destination]) => {
+    const m = distancia(origin, destination)
+    return {
+      origin, destination, capacity_kwh: 150,
+      transfer_cost_per_kwh: Math.round((0.005 + m * 0.0001) * 1000) / 1000,
+      loss_fraction: Math.round((0.01 + m * 0.0001) * 1000) / 1000,
+      switch_cost: 0,
+    }
+  }),
   central_cycling_cost_per_kwh: 0.12,
 }
+
+/** Posición real (m; x al este, y al sur) de cada nodo y el plano de paneles, para dibujar la red. */
+export const PLANO_MESH = { centros: centroGrupo, sitios: PANELES.sitios, campus: PANELES.campus }
 
 const notFoundToNull = (err) => {
   if (err instanceof ApiError && err.status === 404) return null
