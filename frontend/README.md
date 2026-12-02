@@ -83,6 +83,31 @@ El dashboard sigue el **manual de marca SolarNexus v1.0** ([`../marca/README.md`
   según el manual. Contrastes WCAG AA en ambos temas.
 - `vite.config.js` permite servir `../marca` en desarrollo (`server.fs.allow`).
 
+## Inicio de sesión
+
+La pantalla de acceso (`src/components/Login.jsx`) sigue el manual: aurora completa, panel de vidrio
+nivel 1, logo apilado, campos de 44 px y errores con icono y texto. Se ve en `/#/login`.
+
+El backend **todavía no tiene usuarios**. Contrato que debe implementar:
+
+```
+POST /api/v1/auth/login   { "email", "password", "remember" }
+200 → { "access_token", "token_type": "bearer", "expires_in", "user": { "name", "email", "role" } }
+401 → credenciales incorrectas (no decir cuál de las dos)
+429 → demasiados intentos, con cabecera Retry-After en segundos
+```
+
+Mientras tanto el acceso es opcional. Con `VITE_REQUIERE_LOGIN=true` el dashboard exige iniciar
+sesión; en desarrollo, si el endpoint no existe, la pantalla lo dice y ofrece «Continuar en modo
+desarrollo». La sesión se guarda en `sessionStorage` (o `localStorage` con «Recordar este equipo»).
+
+## Exportar
+
+Pronóstico y despacho (lo esperado), el historial de mediciones (lo medido) y las estadísticas del
+modelo se exportan a Excel, JSON o PDF desde el botón «Exportar» de cada sección (`src/exportar.js`).
+Cada formato adapta la forma de los datos: JSON con valores crudos y fechas UTC, Excel con celdas
+tipadas en hora de Managua y PDF como informe legible (un historial largo se resume por día).
+
 ## Clima
 
 El dashboard consulta `GET /api/v1/weather` a través del proxy de Vite. No se

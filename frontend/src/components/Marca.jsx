@@ -43,6 +43,22 @@ export function Logo({ alto = 28, className = '' }) {
   )
 }
 
+/** Logotipo apilado (manual p. 08 y 11): portadas, pantalla de carga y acceso. Ancho mínimo 72 px. */
+export function LogoApilado({ ancho = 180, className = '' }) {
+  const id = `apil${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  return (
+    <svg className={`logo ${className}`} width={ancho} height={(ancho * 144) / 256} viewBox="0 0 256 144" role="img" aria-label="SolarNexus">
+      <defs><Degradado id={id} /></defs>
+      <g transform="translate(79.6 -5) scale(1.5)">
+        <circle cx={SOL.cx} cy={SOL.cy} r={SOL.r} fill={`url(#${id})`} />
+        <path d={TRAZO} fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinecap="round" />
+      </g>
+      <path transform="translate(0 103.75)" d={LOGOTIPO} fill="none" stroke="var(--logo-ink)" strokeWidth="6"
+        strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 /**
  * Fondo de marca (manual, p. 25–26): degradado azul noche, 5 manchas de aurora, retícula de puntos 5 %,
  * grano 3 % y el isotipo gigante como marca de agua (el mismo patrón de las portadillas del manual).

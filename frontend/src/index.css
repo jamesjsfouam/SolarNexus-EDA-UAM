@@ -441,6 +441,58 @@ th .ayuda-texto { right: 0; left: auto; transform: none; }
   .guia-texto { overflow: visible; padding: var(--space-2) var(--space-4) var(--space-6); }
 }
 
+/* ── Login (manual: aurora completa, vidrio nivel 1 r28, logo apilado, formularios p. 34) ── */
+.login { min-height: 100vh; min-height: 100dvh; display: grid; }
+.login-centro { display: grid; place-items: center; align-content: center; gap: var(--space-5); padding: var(--space-7) var(--space-4); }
+.login-panel { position: relative; width: min(440px, 100%); padding: var(--space-7) var(--space-7) var(--space-6); display: grid; gap: var(--space-5);
+  overflow: hidden; animation: entrar var(--dur-3) var(--ease-enter) both; }
+/* Borde con el degradado de marca, como la pieza principal del dashboard. */
+.login-panel::before { content: ""; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(150deg, var(--logo-grad-start), var(--logo-grad-end) 40%, transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.login-logo { justify-self: center; }
+.login-encabezado { text-align: center; display: grid; gap: var(--space-2); }
+.login-encabezado h1 { font: var(--text-h2); letter-spacing: -.02em; }
+.login-encabezado p { color: var(--color-text-2); font: var(--text-body); }
+.login-form { display: grid; gap: var(--space-5); }
+.login-campo { display: grid; gap: 6px; }
+.login-campo label, .login-etiquetas label { font: 500 13px/18px var(--font-sans); color: var(--color-text); }
+.login-etiquetas { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.login-campo input { width: 100%; height: 44px; padding: 0 12px; box-sizing: border-box; border-radius: var(--radius-input);
+  background: var(--color-surface-sunken); border: 1px solid var(--color-border-strong); color: var(--color-text); font: 400 15px/1 var(--font-sans);
+  transition: border-color var(--dur-1) var(--ease-standard); }
+.login-campo input::placeholder { color: var(--color-text-disabled); }
+.login-campo input:hover { border-color: var(--color-text-disabled); }
+.login-campo input:focus-visible { border-color: var(--color-focus); }
+.login-campo.con-error input { border-color: var(--color-crit); }
+.login-error-campo { display: inline-flex; align-items: center; gap: 4px; font: var(--text-caption); color: var(--color-crit); }
+.login-clave { position: relative; }
+.login-clave input { padding-right: 48px; }
+.login-ver { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; border: none; background: none;
+  color: var(--color-text-2); cursor: pointer; border-radius: var(--radius-input); }
+.login-ver:hover { color: var(--color-text); }
+.login-enlace { font: 500 14px/20px var(--font-sans); color: var(--color-accent); background: none; border: none; padding: 0; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+.login-enlace:hover { color: var(--color-accent-hover); text-decoration: underline; }
+.aviso .login-enlace { display: flex; min-height: 32px; margin-top: 4px; }
+.login-recordar { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 44px; cursor: pointer; font: 400 15px/22px var(--font-sans); }
+.login-recordar input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; }
+.login-check { width: 20px; height: 20px; flex: none; border-radius: 4px; border: 1.5px solid var(--color-text-disabled); box-sizing: border-box;
+  display: grid; place-items: center; transition: background-color var(--dur-1) var(--ease-standard), border-color var(--dur-1) var(--ease-standard); }
+.login-recordar input:checked + .login-check { background: var(--color-accent); border-color: var(--color-accent); }
+.login-recordar input:checked + .login-check::after { content: ""; width: 10px; height: 5px; border: solid var(--color-on-accent); border-width: 0 0 2.5px 2.5px;
+  transform: translate(0, -1px) rotate(-45deg); }
+.login-recordar input:focus-visible + .login-check { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.login-entrar { width: 100%; height: 48px; font-size: 16px; }
+.login-pie { text-align: center; font: var(--text-small); color: var(--color-text-2); }
+.login-version { font-size: 12px; color: var(--color-text-2); text-align: center; }
+@media (max-width: 479px) {
+  .login-centro { padding: var(--space-5) var(--space-4); }
+  .login-panel { padding: var(--space-6) var(--space-5) var(--space-5); gap: var(--space-4); }
+  .login-encabezado h1 { font: var(--text-h3); }
+}
+
 /* ── Menú Exportar (Excel, JSON, PDF) ────────────────────────────────────── */
 .exportar { position: relative; display: inline-flex; flex-direction: column; align-items: flex-end; }
 .exportar-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 260px; margin: 0; padding: 6px; list-style: none;

@@ -117,6 +117,34 @@ export async function sembrarDemo(forecastRunId = null) {
   })
 }
 
+/**
+ * Inicio de sesión. Contrato que debe implementar el backend:
+ *   POST /api/v1/auth/login  { email, password, remember }
+ *   200 → { access_token, token_type: "bearer", expires_in, user: { name, email, role } }
+ *   401 → credenciales incorrectas (sin decir cuál de las dos) · 429 → demasiados intentos (Retry-After en s)
+ * Devuelve la sesión o lanza un Error con `codigo`: credenciales | bloqueado | no_disponible | conexion.
+ */
+export async function iniciarSesion(email, password, remember) {
+  let res
+  try {
+    res = await fetch(`${BASE}/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, remember }),
+    })
+  } catch {
+    throw Object.assign(new Error('No se pudo conectar con el servidor. Revise su conexión e inténtelo de nuevo.'), { codigo: 'conexion' })
+  }
+  if (res.ok) return res.json()
+  if (res.status === 401) throw Object.assign(new Error('El correo o la contraseña no son correctos.'), { codigo: 'credenciales' })
+  if (res.status === 429) {
+    const minutos = Math.max(1, Math.ceil(Number(res.headers.get('Retry-After') ?? 300) / 60))
+    throw Object.assign(new Error(`Demasiados intentos fallidos. Espere ${minutos} min antes de volver a intentarlo.`), { codigo: 'bloqueado' })
+  }
+  if (res.status === 404 || res.status === 405 || res.status === 501) {
+    throw Object.assign(new Error('Este servidor todavía no tiene el inicio de sesión activo (falta POST /api/v1/auth/login).'), { codigo: 'no_disponible' })
+  }
+  throw Object.assign(new Error(`El servidor respondió con un error (HTTP ${res.status}). Inténtelo en unos minutos.`), { codigo: 'conexion' })
+}
+
 /** Historial completo de mediciones (lo medido), de la más antigua a la más reciente, paginando de 1000 en 1000. */
 export async function cargarHistorialMediciones() {
   const todas = []
