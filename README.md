@@ -41,7 +41,7 @@ Con el historial horario de consumo del campus, el clima y el calendario académ
 
 1. **Estima el modelo 3P** (MCO con errores HAC) y elige la temperatura base por mínimo AIC.
 2. **Pronostica las próximas 24 horas** de demanda y de generación solar, con la probabilidad calibrada de que el consumo real caiga dentro del margen.
-3. **Planifica la batería** hora a hora: cargar al mediodía, descargar en la franja pico (14–17 h) o dejar que el excedente se exporte cuando no hay pico.
+3. **Planifica la batería** hora a hora: la llena con el sol que sobra al mediodía y la vacía cuando el sol no alcanza, sobre todo en la franja pico (14–17 h); si no se espera pico, el excedente se exporta.
 4. **Reparte energía entre edificios** por una red mesh DC (MILP con precios sombra).
 5. **Lo muestra en un dashboard** con las estadísticas del modelo al estilo de EViews y exportación a Excel, JSON y PDF.
 
@@ -196,32 +196,78 @@ El análisis exploratorio (quiebres de Bai-Perron, raíz unitaria, informe) se h
 
 ## Despacho de la batería (*peak shaving*)
 
+### La idea en una frase
+
+La batería **se llena solo con el sol que sobra** y **se vacía cuando el campus consume más de lo que da el sol**, sobre todo en la franja cara de 14 a 17 h. Nunca se carga comprando a la red.
+
+Así, la energía solar del mediodía, que de otro modo se regalaría al SIN a bajo precio, sustituye a la energía que habría que comprar por la tarde, cuando la red quema búnker.
+
+### Cómo decide, hora por hora
+
+Al empezar el día, con el pronóstico de 24 h, el controlador hace **una** pregunta: **¿habrá pico?** Es decir, ¿hay alguna hora entre las 14 y las 17 h en la que la demanda prevista supere a la solar prevista? Luego, en cada hora, solo mira si **sobra o falta sol**:
+
 ```mermaid
 flowchart TD
-    P["Pronóstico 24 h<br/>demanda y PV"] --> Q{"¿Pico en 14–17 h<br/>mayor que la PV?"}
-    Q -->|"Sí · mediodía"| C["Carga<br/>X = 0 · B carga"]
-    Q -->|"Sí · franja pico"| S["Peak shaving<br/>B descarga · baja G"]
-    Q -->|"No, con P calibrada ≥ 1−α"| E["Exporta<br/>batería en reposo · X > 0"]
-    Q -->|"Otras horas"| A["Autoconsumo"]
+    D["Inicio del día<br/>¿Alguna hora de 14 a 17 h con demanda > solar?<br/>→ día CON pico o SIN pico"] --> H{"En esta hora,<br/>¿sobra o falta sol?"}
+    H -->|"Sobra sol"| S{"¿Día SIN pico y pronóstico<br/>fiable (P calibrada ≥ 95 %)?"}
+    S -->|"Sí"| E["Exporta<br/>el excedente se vende al SIN<br/>la batería no se toca"]
+    S -->|"No"| C["Carga<br/>el excedente va a la batería<br/>(si ya está llena, se exporta)"]
+    H -->|"Falta sol"| F{"¿Día CON pico?<br/>¿Qué hora es?"}
+    F -->|"Sí · de 14 a 17 h"| PS["Peak shaving<br/>la batería cubre el déficit"]
+    F -->|"Sí · después de las 17 h"| DT["Descarga tras el pico<br/>la batería cubre lo que pueda"]
+    F -->|"No, o antes de las 14 h"| A["Autoconsumo<br/>el déficit se compra a la red"]
 
     classDef base fill:#151B2E,stroke:#7FA8FF,color:#F3F5F7
-    classDef carga fill:#151B2E,stroke:#2DD4AE,color:#F3F5F7
     classDef bat fill:#151B2E,stroke:#FF8A4C,color:#F3F5F7
     classDef red fill:#151B2E,stroke:#64A8F5,color:#F3F5F7
-    class P,Q,A base
-    class C carga
-    class S bat
+    classDef sol fill:#151B2E,stroke:#2DD4AE,color:#F3F5F7
+    class D,H,S,F base
+    class C,PS,DT bat
     class E red
+    class A sol
 ```
 
-| Régimen | Cuándo | Qué hace |
+| Régimen | Cuándo | Qué pasa con la energía |
 | :--- | :--- | :--- |
-| **Carga** | Se prevé un pico vespertino mayor que la PV. | Bloquea la exportación y guarda el excedente del mediodía. |
-| ***Peak shaving*** | Dentro de la franja pico. | Descarga la batería y reduce la compra a la red. |
-| **Exporta** | El modelo descarta el pico con probabilidad calibrada ≥ $1-\alpha$ (fines de semana, vacaciones). | Batería en reposo y excedente al SIN. |
-| **Autoconsumo** | Resto de horas. | La PV cubre lo que puede; el resto se compra. |
+| **Carga** | Sobra sol y hay pico previsto (o el pronóstico no es fiable). | El excedente se guarda en la batería en vez de exportarse. |
+| ***Peak shaving*** | Falta sol, día con pico, de 14 a 17 h. | La batería cubre el déficit y no se compra energía cara. |
+| **Descarga tras el pico** | Falta sol, día con pico, después de las 17 h. | Lo que quede en la batería cubre la tarde-noche (`descarga_tras_pico`, desactivable). |
+| **Exporta** | Sobra sol, día sin pico y P calibrada ≥ 95 % (fines de semana, vacaciones). | El excedente se vende al SIN; la batería descansa y no se desgasta. |
+| **Autoconsumo** | Cualquier otro caso (noche, mañana, días sin pico). | El sol cubre lo que puede y el resto se compra a la red. |
 
-Tras el pico, la batería usa lo que le quede para el déficit de la tarde-noche (`descarga_tras_pico`, desactivable en `Parametros`).
+Si la batería se vacía hasta la reserva o llega a su potencia máxima, lo que falta se compra a la red. `balance.py` comprueba en cada hora que $C_t = G_t + PV_t + B^{\text{descarga}}_t - B^{\text{carga}}_t - X_t$.
+
+### Los cuatro números de la batería
+
+| Parámetro | Qué limita | Demo |
+| :--- | :--- | ---: |
+| Capacidad | Cuánta energía cabe. | 1.500 kWh |
+| Potencia máxima | Cuánta energía entra o sale en una hora. | 300 kW |
+| Reserva mínima | Lo que nunca se descarga (protege la batería). | 100 kWh |
+| Eficiencia de carga | De cada kWh que entra se guarda el 95 %. | 0,95 |
+
+En el dashboard, «Probar otra batería» cambia estos valores y recalcula el plan (`POST /api/v1/dispatch/plan`).
+
+### Un día de ejemplo (demo, hora de Managua)
+
+Día laborable con pico previsto. La batería empieza con 500 kWh.
+
+| Hora | Régimen | Demanda | Solar | Red | Batería | Energía guardada al final |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| 00–07 h | Autoconsumo | 71–204 | 0–136 | 69–73 kWh/h | — | 500 kWh |
+| 08–14 h | **Carga** | 223 → 358 | 262–524 | 0 | +1.037 kWh en total | 500 → 1.485 kWh |
+| 15–16 h | ***Peak shaving*** | 375, 361 | 370, 262 | **0** | −105 kWh | 1.380 kWh |
+| 17–23 h | **Descarga tras el pico** | 335 → 71 | 136 → 0 | 34 kWh en total | −1.279 kWh | 100 kWh (reserva) |
+
+Qué se lee aquí:
+
+- **De 8 a 14 h** sobra sol y, como hay pico previsto, **no se exporta**: se guardan 1.037 kWh (985 kWh tras la eficiencia).
+- **A las 14 h** todavía sobra sol, así que la batería sigue cargando aunque ya sea franja pico: el *peak shaving* empieza cuando la demanda supera a la solar (15 h).
+- **De 15 a 17 h** no se compra nada a la red en la franja cara.
+- **Después de las 17 h** la batería cubre casi toda la noche; solo se compran 34 kWh cuando se alcanza la potencia máxima (300 kW) o la reserva.
+- **Sin batería**, ese día se habrían exportado los 1.037 kWh del mediodía y comprado 1.384 kWh más por la tarde y la noche, 105 de ellos en la franja pico.
+
+En el dashboard, «El día del campus» y el gráfico de despacho muestran este mismo plan con un color por régimen: naranja para la batería, ámbar para el *peak shaving*, azul para la red y verde azulado para el sol.
 
 ---
 
