@@ -45,6 +45,7 @@ All business endpoints are prefixed with /api/v1.
 | POST | /forecasts | Store statistical forecast output |
 | GET | /forecasts/latest | Latest forecast run |
 | GET | /forecasts/{id} | Retrieve one forecast run |
+| GET | /forecasts/{id}/statistics | EViews-style model output for the forecast (equation, HAC errors, residual tests, Tb selection, evaluation); 422 if it cannot be computed |
 | POST | /dispatch/plan | Calculate and persist a dispatch plan |
 | GET | /dispatch/{id} | Retrieve a dispatch plan |
 | GET | /dispatch/latest | Retrieve the most recent dispatch plan |
@@ -128,7 +129,7 @@ POST /api/v1/measurements/batch receives:
       "conditioned_area_m2": 7600,
       "consumption_kwh": 420.5,
       "pv_generation_kwh": 180.0,
-      "source": "campus-meter"
+      "source": "excel-import"
     }
   ]
 }

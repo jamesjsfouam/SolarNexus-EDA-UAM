@@ -128,7 +128,6 @@ export default function Login({ onEntrar, motivo }) {
 
           <p className="login-pie">Acceso para ingeniería, gestión energética y estudiantes. ¿No tiene cuenta? Pídala al equipo de gestión energética.</p>
         </section>
-        <p className="login-version mono">SolarNexus · pronóstico energético del campus · Managua</p>
       </main>
     </div>
   )

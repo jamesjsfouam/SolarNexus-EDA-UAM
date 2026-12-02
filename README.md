@@ -1,287 +1,104 @@
 <div align="center">
 
-# ☀️ SolarNexus-EDA-UAM
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="marca/svg/solarnexus-horizontal-oscuro.svg">
+  <img src="marca/svg/solarnexus-horizontal.svg" alt="SolarNexus" width="320">
+</picture>
 
-### Motor de Despacho Energético Predictivo, *Peak Shaving* y Red Mesh DC para el Campus UAM (Managua)
+### Pronóstico de demanda, despacho de batería con *peak shaving* y red mesh DC para el campus UAM (Managua)
 
-![Estado](https://img.shields.io/badge/Estado-En%20Desarrollo-0ea5e9?style=for-the-badge)
-![Estándar](https://img.shields.io/badge/ASHRAE-Modelo%203P-f59e0b?style=for-the-badge)
-![Optimización](https://img.shields.io/badge/Despacho-Econometría%20%2B%20MILP-10b981?style=for-the-badge)
-![Micro--Red](https://img.shields.io/badge/Topología-Red%20Mesh%20DC-6366f1?style=for-the-badge)
+![Estado](https://img.shields.io/badge/Estado-En%20desarrollo-1B64BE?style=flat-square)
+![Modelo](https://img.shields.io/badge/Modelo-3P%20ASHRAE%2014-2DD4AE?style=flat-square)
+![Despacho](https://img.shields.io/badge/Despacho-Peak%20shaving-FF8A4C?style=flat-square)
+![Red](https://img.shields.io/badge/Red-Mesh%20DC%20%C2%B7%20MILP-64A8F5?style=flat-square)
 
-*Transformación del modelo econométrico de punto de cambio para enfriamiento (**3P**) de una herramienta pasiva de auditoría a un **oráculo de despacho en tiempo real**, basado en el whitepaper **"Optimización ambiental sin hardware en el campus UAM (Managua)"**.*
+*El modelo econométrico de punto de cambio para enfriamiento (**3P**) deja de ser una herramienta de auditoría y pasa a pronosticar el consumo de las próximas 24 horas para decidir qué hace la batería. Basado en el whitepaper «Optimización ambiental sin hardware en el campus UAM (Managua)».*
 
 </div>
 
 ---
 
-## 📑 Tabla de Contenidos
+## Contenido
 
-1. [Visión General y Cambio de Paradigma](#-visión-general-y-cambio-de-paradigma)
-2. [Ecuaciones de Balance Energético](#-ecuaciones-de-balance-energético)
-3. [Arquitectura Integral del Sistema](#-arquitectura-integral-del-sistema)
-4. [Motor Econométrico Predictivo (EViews / Python)](#-1-motor-econométrico-predictivo-eviews--python)
-5. [Sistema de Baterías Basado en Predicción (Peak Shaving)](#-2-sistema-de-baterías-basado-en-predicción-peak-shaving)
-6. [Red Mesh DC: Intercambio Descentralizado (Panel a Panel)](#-3-red-mesh-dc-intercambio-descentralizado-panel-a-panel)
-7. [Ciclo Operativo Diario (Horizonte de 24 Horas)](#-ciclo-operativo-diario-horizonte-de-24-horas)
-8. [Stack Metodológico y Referencia](#-stack-metodológico-y-referencia)
+1. [Qué hace](#qué-hace)
+2. [Arquitectura](#arquitectura)
+3. [Datos: se importa el consumo](#datos-se-importa-el-consumo)
+4. [Balance energético](#balance-energético)
+5. [Modelo econométrico 3P](#modelo-econométrico-3p)
+6. [Despacho de la batería (*peak shaving*)](#despacho-de-la-batería-peak-shaving)
+7. [Red mesh DC](#red-mesh-dc)
+8. [Puesta en marcha](#puesta-en-marcha)
+9. [API REST](#api-rest)
+10. [Dashboard](#dashboard)
+11. [Estructura del repositorio](#estructura-del-repositorio)
+12. [Trabajo en equipo](#trabajo-en-equipo)
 
 ---
 
-## 🌐 Visión General y Cambio de Paradigma
+## Qué hace
 
-El modelo econométrico de punto de cambio para enfriamiento (**3P**, por *Three-Parameter Change-Point Model*), utilizado ampliamente como estándar de **ASHRAE**, suele emplearse de forma retrospectiva para auditorías energéticas y líneas base de medición y verificación.
+Con el historial horario de consumo del campus, el clima y el calendario académico, SolarNexus:
 
-**SolarNexus-EDA-UAM** da un paso adelante al convertir ese modelo estadístico en un **motor de despacho en tiempo real**. En lugar de limitarse a explicar el consumo pasado, la calculadora econométrica opera como un **oráculo predictivo** capaz de anticipar la demanda térmica y eléctrica del campus con **24 horas de antelación**, reconfigurando dinámicamente:
-
-- Cuándo almacenar energía solar en baterías locales.
-- Cuándo inyectar almacenamiento interno para recortar picos de demanda (*Peak Shaving*).
-- Cuándo exportar excedentes al Sistema Interconectado Nacional (**SIN**).
-- Cómo enrutar energía en corriente continua (**DC**) directamente entre pabellones mediante precios sombra internos, evitando pérdidas por conversión centralizada.
+1. **Estima el modelo 3P** (MCO con errores HAC) y elige la temperatura base por mínimo AIC.
+2. **Pronostica las próximas 24 horas** de demanda y de generación solar, con la probabilidad calibrada de que el consumo real caiga dentro del margen.
+3. **Planifica la batería** hora a hora: la llena con el sol que sobra al mediodía y la vacía cuando el sol no alcanza, sobre todo en la franja pico (14–17 h); si no se espera pico, el excedente se exporta.
+4. **Reparte energía entre edificios** por una red mesh DC (MILP con precios sombra).
+5. **Lo muestra en un dashboard** con las estadísticas del modelo al estilo de EViews y exportación a Excel, JSON y PDF.
 
 > [!IMPORTANT]
-> El objetivo central es maximizar la **optimización ambiental y económica del campus UAM** sin requerir expansión masiva de hardware, reduciendo la dependencia de la red en horas pico donde la generación marginal recae en plantas térmicas a búnker.
+> El objetivo es reducir la compra a la red en horas pico, cuando la generación marginal del SIN es térmica a búnker, sin ampliar el hardware del campus.
 
 ---
 
-## ⚖️ Ecuaciones de Balance Energético
-
-### Ecuación Base (Auditoría sin Almacenamiento)
-
-La formulación original reconstruye el consumo eléctrico total del campus ($C_t$) en el instante $t$ a partir de tres flujos principales:
-
-$$C_t = G_t + PV_t - X_t$$
-
-### Ecuación Extendida (Despacho Predictivo con Almacenamiento)
-
-Al integrar el subsistema de baterías ($B$) y la lógica de enrutamiento gobernada por el oráculo econométrico, el balance energético del campus se transforma en:
-
-$$C_t = G_t + PV_t + B_{\text{descarga},t} - B_{\text{carga},t} - X_t$$
-
-### Glosario de Variables del Balance
-
-| Símbolo | Variable | Descripción Operativa | Rol en el Despacho |
-| :--- | :--- | :--- | :--- |
-| $C_t$ | **Consumo Total** | Demanda eléctrica agregada del campus UAM en el periodo $t$. | Variable objetivo proyectada por el oráculo 3P. |
-| $G_t$ | **Importación de Red** | Energía comprada al Sistema Interconectado Nacional (SIN). | Se minimiza en horarios de tarifa de máxima demanda. |
-| $PV_t$ | **Generación Solar Jaguar** | Producción fotovoltaica local del campus. | Fuente primaria para autoconsumo, carga o intercambio DC. |
-| $X_t$ | **Exportación al SIN** | Excedente solar vertido hacia la red nacional. | Condicionada estadísticamente a la ausencia de picos futuros. |
-| $B_{\text{carga},t}$ | **Carga de Batería** | Flujo de excedente solar dirigido al banco de baterías. | Se activa al anticipar picos vespertinos ($X_t = 0$). |
-| $B_{\text{descarga},t}$ | **Descarga de Batería** | Energía inyectada desde el almacenamiento a la red interna. | Ejecuta *Peak Shaving* durante la franja de máxima demanda. |
-
----
-
-## 🏗️ Arquitectura Integral del Sistema
-
-El siguiente diagrama ilustra cómo los datos meteorológicos y académicos alimentan al oráculo econométrico, y cómo sus predicciones gobiernan tanto el despacho de baterías como el enrutamiento descentralizado en la red Mesh DC:
-
-```mermaid
-flowchart TD
-    subgraph Fuentes["1. Ingesta de Datos y Pronóstico"]
-        A["Estación Copérnico<br/>(Temperatura y Humedad)"]
-        B["Registro Académico UAM<br/>(Calendario y Ocupación)"]
-    end
-
-    subgraph Oraculo["2. Motor Econométrico 3P (EViews / Python)"]
-        C["Regresión Múltiple Log-Lineal<br/>Proyección 24h: ln(C_t+1)"]
-    end
-
-    subgraph Control["3. Controlador de Despacho Predictivo"]
-        D{"¿Pico vespertino > PV<br/>pronosticado?"}
-        E["Modo Almacenamiento<br/>X_t = 0 | Carga B_carga,t"]
-        F["Modo Peak Shaving<br/>Inyecta B_descarga,t | Reduce G_t"]
-        G["Modo Exportación (Bypass)<br/>ACT_t bajo | Habilita X_t al SIN"]
-    end
-
-    subgraph Mesh["4. Red Mesh DC (Grafo Dirigido)"]
-        H["Cálculo de Precios Sombra<br/>(Variables Duales MILP)"]
-        I["Switches de Estado Sólido<br/>Enrutamiento Panel a Panel"]
-    end
-
-    A --> C
-    B --> C
-    C --> D
-    D -->|"Sí (Excedente mediodía)"| E
-    D -->|"Sí (En franja pico 2–5 PM)"| F
-    D -->|"No (Fines de semana / vacaciones)"| G
-    C --> H
-    H --> I
-```
-
----
-
-## 🔮 1. Motor Econométrico Predictivo (EViews / Python)
-
-El corazón analítico del sistema es un modelo de regresión múltiple calibrado sobre el comportamiento histórico del campus UAM en Managua, combinando física térmica de edificaciones con dinámica de ocupación académica.
-
-### Especificación Matemática del Modelo
-
-Al alimentarse con el pronóstico meteorológico de la **estación Copérnico** y la programación oficial del **registro académico**, el motor proyecta la demanda eléctrica esperada para las próximas **24 horas** mediante la siguiente ecuación:
-
-$$\ln C_{t+1} = \beta_0 + \beta_1 \, CDD_{t+1}(T_b) + \beta_2 \, HUM_{t+1} + \beta_3 \ln ACT_{t+1} + \beta_4 \ln AREA_{t+1} + \varepsilon_{t+1}$$
-
-### Desglose de Variables Explicativas
-
-| Variable | Significado | Fuente de Datos | Función en el Modelo |
-| :--- | :--- | :--- | :--- |
-| $CDD_{t+1}(T_b)$ | **Grados-día de enfriamiento** (*Cooling Degree Days*) respecto a la temperatura base $T_b$. | Estación Copérnico | Captura la carga térmica sensible provocada por el clima de Managua sobre los sistemas de climatización. |
-| $HUM_{t+1}$ | **Humedad relativa** esperada. | Estación Copérnico | Modela la carga latente que incrementa el esfuerzo de deshumidificación de los equipos HVAC. |
-| $\ln ACT_{t+1}$ | **Actividad académica** (en escala logarítmica). | Registro Académico | Distingue días lectivos de alta intensidad frente a fines de semana, feriados o vacaciones. |
-| $\ln AREA_{t+1}$ | **Área climatizada** activa (en escala logarítmica). | Gestión de Campus / Horarios | Refleja la superficie total de aulas, laboratorios y oficinas bajo refrigeración simultánea. |
-| $\varepsilon_{t+1}$ | **Término de error estocástico**. | Residuo del modelo | Permite evaluar la incertidumbre estadística de la predicción antes de autorizar exportaciones. |
-
-> [!NOTE]
-> La especificación semilogarítmica ($\ln C_{t+1}$) permite interpretar $\beta_3$ y $\beta_4$ directamente como **elasticidades** de la demanda respecto a la actividad académica y al área climatizada, mientras $\beta_1$ y $\beta_2$ capturan semielasticidades frente al estrés térmico ambiental.
-
-### Validación Estadística: Margen de Error y Criterio de Akaike (AIC)
-
-Para que el oráculo econométrico pueda operar como un controlador de despacho confiable en tiempo real, cada proyección de 24 horas se acompaña de dos métricas estadísticas clave:
-
-#### 1. Probabilidad de Cumplimiento dentro del Margen de Error
-
-El modelo no solo genera una predicción puntual $\widehat{\ln C}_{t+1}$, sino que cuantifica la probabilidad de que el consumo real del campus caiga dentro de un margen de error operativo admisible $\delta$, a partir del error estándar del pronóstico ($\hat{\sigma}_f$) y la distribución de los residuos $\varepsilon_{t+1} \sim \mathcal{N}(0, \sigma^2)$:
-
-$$
-P\left(\left|\ln C_{t+1} - \widehat{\ln C}_{t+1}\right| \le \delta\right) = P\left(|Z| \le \frac{\delta}{\hat{\sigma}_{f}}\right) \ge 1 - \alpha
-$$
-
-Esta probabilidad actúa como **compuerta de aversión al riesgo**: el sistema solo autoriza decisiones irreversibles (como exportar excedentes al SIN) cuando la probabilidad de cumplimiento dentro del margen de error supera el umbral de confianza exigido (ej. $1 - \alpha = 95\%$).
-
-#### 2. Valor de Akaike (Criterio de Información de Akaike, $\text{AIC}$)
-
-Para seleccionar la especificación óptima del modelo 3P (temperatura base $T_b$, rezagos temporales y combinación de regresores) sin incurrir en sobreajuste (*overfitting*), el motor evalúa el **valor de Akaike**:
-
-$$
-\text{AIC} = 2k - 2\ln(\hat{L}) \quad \Longleftrightarrow \quad \text{AIC}_{\text{EViews}} = \frac{-2\ell}{T} + \frac{2k}{T}
-$$
-
-donde $k$ representa el número de parámetros estimados, $\hat{L}$ (o $\ell$) la verosimilitud máxima del ajuste y $T$ el tamaño muestral. El pipeline selecciona automáticamente la especificación con **menor valor AIC**, garantizando el equilibrio óptimo entre precisión predictiva y parsimonia.
-
----
-
-## 🔋 2. Sistema de Baterías Basado en Predicción (*Peak Shaving*)
-
-En un sistema fotovoltaico convencional sin inteligencia predictiva, los excedentes generados al mediodía se exportan automáticamente a la red eléctrica. **SolarNexus-EDA-UAM** reemplaza esa regla estática por un esquema de decisión condicionado por el pronóstico del oráculo econométrico y su intervalo de confianza:
-
-### Reglas de Decisión del Controlador
-
-| Régimen Operativo | Condición Disparadora (Oráculo 3P) | Acción sobre Flujos | Impacto Económico y Ambiental |
-| :--- | :--- | :--- | :--- |
-| **1. Condición de Carga** | Se pronostica un pico de consumo vespertino (ej. **2:00 PM – 5:00 PM**) superior a la capacidad de **Solar Jaguar** (o la probabilidad fuera del margen de error implica riesgo de déficit). | Bloquea exportación ($X_t = 0$) y desvía el excedente del mediodía a $B_{\text{carga},t}$. | Reserva energía limpia local en lugar de cederla a bajo valor marginal. |
-| **2. Condición de Descarga (*Peak Shaving*)** | El campus entra en la ventana del pico vespertino pronosticado. | Inyecta $B_{\text{descarga},t}$ directamente a la red interna del campus. | Evita comprar $G_t$ en tarifa de máxima demanda, desplazando generación térmica a **búnker**. |
-| **3. Condición de Exportación** | El modelo (seleccionado por mínimo **AIC**) asegura con probabilidad $P(|\varepsilon_{t+1}| \le \delta) \ge 1 - \alpha$ la ausencia de picos (ej. fines de semana o vacaciones detectados por $ACT_t$). | Se puentea la batería ($B_{\text{carga},t} = B_{\text{descarga},t} = 0$) y se habilita $X_t$. | Evita ciclado innecesario de baterías y monetiza el excedente en el SIN. |
-
-> [!TIP]
-> Al evitar la compra de $G_t$ durante la franja de máxima demanda vespertina, el campus reduce simultáneamente los cargos por potencia pico en su factura eléctrica y las emisiones asociadas al despacho marginal de generadores térmicos a búnker en la red nacional.
-
----
-
-## 🕸️ 3. Red Mesh DC: Intercambio Descentralizado (Panel a Panel)
-
-En una arquitectura solar tradicional, la energía generada en un edificio debe viajar hasta un inversor central, convertirse a corriente alterna (AC) y distribuirse de regreso a los pabellones consumidores, incurriendo en **pérdidas por eficiencia térmica y doble conversión**.
-
-**SolarNexus-EDA-UAM** elimina este cuello de botella modelando los pabellones del campus como **nodos en un grafo dirigido** interconectados mediante una **Red Mesh DC**.
+## Arquitectura
 
 ```mermaid
 flowchart LR
-    C["Edificio Copérnico<br/>(Excedente Solar DC)<br/>Precio Sombra: λ_Cop"] -->|"Switch Estado Sólido<br/>(Transferencia Directa DC)"| P["Pabellón C<br/>(Alta Carga Térmica)<br/>Precio Sombra: λ_PabC"]
-    C -.->|"Costo mayor:<br/>Ciclo por unidad central"| INV["Inversor Central /<br/>Batería Principal"]
-    INV -.-> P
+    subgraph Datos["1 · Datos"]
+        XL["Excel / CSV horario<br/>consumo, actividad, área, PV"]
+        CL["Clima<br/>Copérnico o Open-Meteo / NASA POWER"]
+    end
+
+    subgraph API["2 · API REST (FastAPI)"]
+        M[("Mediciones")]
+        F[("Pronósticos")]
+        D[("Despachos")]
+    end
+
+    subgraph Est["3 · Estadística (Python · R)"]
+        O["Modelo 3P<br/>MCO + HAC, Tb por AIC"]
+        P["Pronóstico 24 h<br/>+ probabilidad calibrada"]
+    end
+
+    subgraph Ctl["4 · Despacho"]
+        B["Controlador de batería<br/>carga · peak shaving · exporta"]
+        MS["Red mesh DC<br/>MILP + precios sombra"]
+    end
+
+    UI["5 · Dashboard (React)<br/>estadísticas · exportar"]
+
+    XL -->|"importar"| M
+    CL -->|"completa huecos"| M
+    M --> O --> P --> F
+    F --> B --> D
+    F --> MS
+    M & F & D --> UI
+
+    classDef dato fill:#151B2E,stroke:#64A8F5,color:#F3F5F7
+    classDef est fill:#151B2E,stroke:#7FA8FF,color:#F3F5F7
+    classDef ctl fill:#151B2E,stroke:#FF8A4C,color:#F3F5F7
+    classDef ui fill:#1B64BE,stroke:#7FA8FF,color:#FFFFFF
+    class XL,CL,M,F,D dato
+    class O,P est
+    class B,MS ctl
+    class UI ui
 ```
-
-### Mecanismo de Operación Descentralizada
-
-#### 1. Topología de Micro-Red (Panel a Panel)
-
-Los edificios intercambian corriente continua (**DC**) de manera directa. Por ejemplo, si el **Edificio Copérnico** presenta un excedente solar momentáneo mientras el **Pabellón C** experimenta una alta carga térmica por climatización, la energía fluye directamente de panel a panel a través de micro-inversores locales acoplados a la batería, sin transitar por la unidad central.
-
-#### 2. Precios Sombra Internos (Variables Duales MILP)
-
-El sistema reutiliza la lógica de **variables duales (precios sombra)** derivada del modelo de Programación Lineal Entera Mixta (**MILP**). En tiempo real, el algoritmo asigna un **"precio de congestión"** ($\lambda_i$) a cada nodo de la red según su balance local entre generación, carga térmica y capacidad de enlace.
-
-#### 3. Regla de Enrutamiento por Switches de Estado Sólido
-
-En cada intervalo de control, el algoritmo evalúa la condición de optimalidad:
-
-$$
-\text{Costo}_{\text{transferencia}}(i \to j) < \text{Costo}_{\text{ciclado}}(\text{Batería Principal / Inversor Central})
-$$
-
-Si el **precio sombra** de transferir energía hacia el nodo vecino es menor que el costo de ciclar esa energía pasándola por la batería principal o el inversor central, los **switches de estado sólido** cierran el enlace DC y enrutan la energía directamente entre edificios.
 
 ---
 
-## 🕒 Ciclo Operativo Diario (Horizonte de 24 Horas)
+## Datos: se importa el consumo
 
-| Franja Horaria / Escenario | Estado del Oráculo 3P | Comportamiento de Batería ($B$) | Comportamiento Red Mesh DC | Exportación ($X_t$) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Mañana** (07:00 – 11:00) | Actualiza $\ln C_{t+1}$ con pronóstico de Copérnico y $ACT_{t+1}$. | En espera o carga suave según excedente local. | Balanceo local entre pabellones con clases tempranas. | $X_t = 0$ (prioridad autoconsumo). |
-| **Mediodía** (11:00 – 14:00) | Confirma pico vespertino por alto $CDD$ y $ACT$. | **Carga activa** ($B_{\text{carga},t} > 0$) absorbiendo excedente de Solar Jaguar. | Enrutamiento directo DC si un pabellón presenta déficit puntual. | Bloqueada ($X_t = 0$). |
-| **Franja Vespertina** (14:00 – 17:00) | Demanda proyectada supera la capacidad de $PV_t$. | **Descarga / *Peak Shaving*** ($B_{\text{descarga},t} > 0$) reduciendo $G_t$. | Prioriza nodos con mayor precio sombra de congestión térmica. | $X_t = 0$. |
-| **Fines de Semana / Vacaciones** | $ACT_t$ mínimo; ausencia estadística de picos. | **Puenteada** (sin desgaste por ciclado innecesario). | Mantenimiento de cargas base mínimas. | **Habilitada** ($X_t > 0$ hacia el SIN). |
-
----
-
-## 🛠️ Stack Metodológico y Referencia
-
-- **Modelado Econométrico:** EViews / Python (Estimación 3P ASHRAE y regresión múltiple log-lineal).
-- **Optimización y Precios Sombra:** Formulación MILP (*Mixed-Integer Linear Programming*) para extracción de variables duales nodales.
-- **Fuentes de Telemetría y Contexto:** Estación meteorológica **Copérnico**, **Registro Académico UAM** y planta fotovoltaica **Solar Jaguar**.
-- **Documento Base:** *Whitepaper: Optimización ambiental sin hardware en el campus UAM (Managua)*.
----
-
-## 🚀 Puesta en marcha (bases del sistema)
-
-El repositorio incluye ya una primera implementación en Python de los cuatro bloques de la arquitectura. Por ahora funciona con **datos sintéticos** generados con el propio modelo 3P; el siguiente paso es conectarla a las series reales de Copérnico, el registro académico y Solar Jaguar.
-
-```bash
-python -m pip install -e ".[dev]"
-python -m solarnexus                  # pronóstico + despacho de un día laborable
-python -m solarnexus --dia finde      # día de fin de semana (régimen de exportación)
-python -m pytest                      # pruebas
-
-# Web (API FastAPI + página): http://127.0.0.1:8000
-python -m pip install -e ".[web]"
-solarnexus-web
-```
-
-### Web: indicadores, análisis entre periodos y despacho
-
-La web (`src/solarnexus/web/`) tiene tres partes:
-
-1. **Indicadores de sostenibilidad entre periodos**: participación de Solar Jaguar en la matriz eléctrica, intensidad energética (kWh/m²/año), CO₂ evitado, excedente inyectado al SIN, comunidad UAM y emisiones per cápita y totales, con los valores oficiales 2024–2025 (`src/solarnexus/indicadores_uam.json`). Se pueden editar y añadir periodos desde la propia página.
-2. **Análisis econométrico entre dos rangos de fechas**: estima el modelo 3P en cada periodo con la misma $T_b$ (mínimo AIC sobre los datos conjuntos) y muestra el **test de Chow**, la diferencia de cada coeficiente con su p-valor, el AIC de un modelo común frente a modelos separados y el **ahorro normalizado**: el consumo que el periodo B habría tenido con el modelo de A, frente al real.
-3. **Despacho predictivo de un día**: entrena el oráculo con los datos anteriores a la fecha elegida y planifica la batería hora a hora.
-
-Arranca con un año sintético (vacaciones y una mejora de eficiencia del 8 % desde el 1 de agosto de 2026) y admite subir un CSV horario con las columnas `fecha,temperatura,humedad,actividad,area,consumo,pv`. La documentación interactiva de la API está en `/docs`.
-
-### Componente estadístico (rama `estadistica`)
-
-El **análisis econométrico** (elección del modelo, quiebres de Bai-Perron, raíz unitaria, diagnósticos e informe) se hace en **R**, en [`analisis/`](analisis/README.md). El **pronóstico operativo** que se envía al backend sigue en Python, y `analisis/contraste_python.R` comprueba que los dos lenguajes estiman lo mismo.
-
-`src/solarnexus/estadistica/` es la parte que, según el contrato del backend (`docs/API_CONTRACT.md` en la rama `C.santana`), ajusta y valida el modelo econométrico y produce los pronósticos para `POST /api/v1/forecasts`.
-
-```bash
-python -m solarnexus.estadistica validar --desde 2026-08-01            # ASHRAE 14, diagnósticos y calibración
-python -m solarnexus.estadistica pronosticar --desde 2026-08-01 --salida pronostico.json
-python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --enviar   # lee /measurements y envía
-```
-
-| Paso | Qué hace |
-| :--- | :--- |
-| Ajuste | Modelo 3P log-lineal con $T_b$ por mínimo AIC; `--desde` descarta datos anteriores a un quiebre estructural. |
-| Diagnósticos | Durbin-Watson, Breusch-Godfrey (24 rezagos), Breusch-Pagan, Jarque-Bera y errores HAC de Newey-West. |
-| Validación | Backtest día a día fuera de muestra con criterios ASHRAE Guideline 14 (horario: CV(RMSE) ≤ 30 %, \|NMBE\| ≤ 10 %). |
-| Calibración | Factor $k$ que escala $\hat\sigma_f$ para que $P(\lvert e \rvert \le \delta)$ coincida con la frecuencia observada en el backtest. |
-| Pronóstico | Regresores por escenario climatológico (misma hora, últimos 28 días del mismo tipo), demanda media con corrección de Duan, salida en hora de Managua (UTC−6). |
-| Integración | Cliente HTTP sin dependencias: pagina `GET /api/v1/measurements` (humedad % → fracción, actividad 0 → 0,01) y envía el pronóstico. Si el backend tiene clave, se toma de la variable `SOLARNEXUS_API_KEY` y se envía como `X-API-Key` (solo al backend, nunca a Open-Meteo ni a NASA POWER). `python -m solarnexus.estadistica subir --csv historial.csv --destino URL` carga el historial al backend completando antes el clima. La prueba `tests/test_integracion_backend.py` recorre el flujo completo contra la API real. |
-| Clima | Sin datos de Copérnico: `--clima open-meteo` (pronóstico; el backtest usa sus pronósticos pasados), `open-meteo-archivo` (ERA5) o `nasa-power`. Con `--kwp` la PV se estima con la radiación de la fuente. `python -m solarnexus.estadistica clima` descarga la serie a CSV. |
-| Historial sin clima | El CSV o la API de la UAM **no necesitan** `temperatura` ni `humedad`: las horas vacías se completan con ERA5 de Open-Meteo, después con sus pronósticos archivados (días recientes) y por último con NASA POWER (`--clima-historial`). Los valores medidos de Copérnico, cuando existan, nunca se sustituyen. |
-| Excel | `--excel archivo.xlsx` (en `validar`, `pronosticar`, `exportar` y `subir`) lee la hoja «Mediciones» con las mismas columnas que el CSV; la fecha puede ser una celda de fecha de Excel. Pasa por las mismas validaciones que el CSV. Requiere `pip install -e ".[excel]"`. |
-
-#### Datos que hay que importar
-
-Una fila por hora (hora local de Managua), en CSV o en Excel:
+El consumo **no se lee de los medidores en tiempo real**: se importa en Excel o CSV, una fila por hora (hora local de Managua).
 
 | Columna | Qué es | Unidad | Obligatoria |
 |---|---|---|---|
@@ -293,110 +110,316 @@ Una fila por hora (hora local de Managua), en CSV o en Excel:
 | `consumo` | Energía consumida por el campus en esa hora | kWh | Sí |
 | `pv` | Energía generada por la planta solar en esa hora | kWh | No |
 
-`datos_demo/consumo_campus_365_dias.xlsx` es un ejemplo de 365 días simulados (8.760 horas, del 2 de diciembre de 2025 al 1 de diciembre de 2026) con el simulador del proyecto: clima de Managua, calendario académico con vacaciones, generación solar y consumo del modelo 3P. Para cargarlo y obtener el pronóstico del día siguiente:
+- En Excel se lee la hoja «Mediciones»; la fecha puede ser una celda de fecha. Requiere `pip install -e ".[excel]"`.
+- Si faltan `temperatura` o `humedad`, se completan con ERA5 de Open-Meteo, luego con sus pronósticos archivados y por último con NASA POWER. Un valor medido nunca se sustituye.
+- [`datos_demo/consumo_campus_365_dias.xlsx`](datos_demo/consumo_campus_365_dias.xlsx) trae 365 días simulados (8.760 horas, del 2 de diciembre de 2025 al 1 de diciembre de 2026): clima de Managua, calendario con vacaciones, generación solar y consumo del modelo 3P.
+
+---
+
+## Balance energético
+
+Sin almacenamiento, el consumo del campus en la hora $t$ es:
+
+$$C_t = G_t + PV_t - X_t$$
+
+Con la batería:
+
+$$C_t = G_t + PV_t + B^{\text{descarga}}_t - B^{\text{carga}}_t - X_t$$
+
+| Símbolo | Variable | Papel en el despacho |
+| :--- | :--- | :--- |
+| $C_t$ | Consumo del campus (kWh) | Lo pronostica el modelo 3P. |
+| $G_t$ | Compra a la red (SIN) | Se minimiza en la franja pico. |
+| $PV_t$ | Generación solar (planta Solar Jaguar) | Autoconsumo, carga o intercambio DC. |
+| $X_t$ | Exportación al SIN | Solo si no se prevé pico. |
+| $B^{\text{carga}}_t$ | Carga de la batería | Al mediodía, cuando se anticipa pico ($X_t = 0$). |
+| $B^{\text{descarga}}_t$ | Descarga de la batería | *Peak shaving* en 14–17 h. |
+
+`balance.py` comprueba que cada hora cuadre.
+
+---
+
+## Modelo econométrico 3P
+
+### Especificación
+
+$$\ln C_t = \beta_0 + \beta_1\,CDD_t(T_b) + \beta_2\,HUM_t + \beta_3 \ln ACT_t + \beta_4 \ln AREA_t + \varepsilon_t$$
+
+con grados-hora de enfriamiento $CDD_t(T_b) = \max(T_t - T_b,\,0)$, humedad en fracción y actividad acotada a $ACT_t \ge 0{,}01$ antes del logaritmo.
+
+| Variable | Significado | Interpretación |
+| :--- | :--- | :--- |
+| $CDD_t(T_b)$ | Grados-hora sobre la temperatura base | Semielasticidad: carga térmica sensible. |
+| $HUM_t$ | Humedad relativa (0–1) | Semielasticidad: carga latente de deshumidificación. |
+| $\ln ACT_t$ | Actividad académica | Elasticidad del consumo respecto a la ocupación. |
+| $\ln AREA_t$ | Área climatizada en uso | Elasticidad respecto a la superficie refrigerada. |
+
+### Estimación
+
+- **MCO** con errores **HAC de Newey-West** (Bartlett, 10 rezagos).
+- **Temperatura base** $T_b$ elegida en una rejilla por mínimo AIC, en la forma de EViews:
+
+$$\text{AIC} = \frac{-2\ell + 2k}{T}$$
+
+- **Pronóstico de la demanda** en kWh con la corrección de Duan, porque $e^{\widehat{\ln C}}$ subestima la media:
+
+$$\hat C_t = e^{\widehat{\ln C}_t}\cdot \frac{1}{n}\sum_i e^{\hat\varepsilon_i}$$
+
+### Probabilidad dentro del margen (calibrada)
+
+$$P\left(\left|\ln C_t - \widehat{\ln C}_t\right| \le \delta\right) = P\left(|Z| \le \frac{\delta}{k\,\hat\sigma_f}\right), \qquad \delta = 0{,}10 \;(\approx \pm 10\,\%)$$
+
+El factor $k$ se ajusta en el backtest para que la probabilidad prometida coincida con la frecuencia observada. Sin calibrar ($k = 1$) el modelo promete ~99 % y solo acierta el ~70 %. La compuerta de exportación usa la probabilidad calibrada.
+
+### Resultado con la demo de 365 días
+
+```
+LOG(CONSUMO) = 2.0175 + 0.0800*CDD(Tb=27) + 0.2959*HUMEDAD + 0.2505*LOG(ACTIVIDAD) + 0.3484*LOG(AREA)
+```
+
+| Medida | Valor |
+| :--- | ---: |
+| Observaciones | 8.760 h |
+| $T_b$ elegida | 27 °C |
+| $R^2$ | 0,996 |
+| Durbin-Watson | 1,98 |
+| Breusch-Godfrey (24 rezagos) · p | 0,90 |
+| CV(RMSE) fuera de muestra, horario | 13,2 % (ASHRAE 14: ≤ 30 %) |
+| NMBE fuera de muestra | 0,6 % (ASHRAE 14: ±10 %) |
+| Factor de calibración $k$ | 2,43 |
+
+El dashboard muestra la salida completa (ecuación, pruebas de residuos, correlograma, real vs. ajustado, selección de $T_b$ y evaluación) en «Estadísticas del modelo», servida por `GET /api/v1/forecasts/{id}/statistics`.
+
+El análisis exploratorio (quiebres de Bai-Perron, raíz unitaria, informe) se hace en R, en [`analisis/`](analisis/README.md); `analisis/contraste_python.R` comprueba que R y Python estiman lo mismo.
+
+---
+
+## Despacho de la batería (*peak shaving*)
+
+### La idea en una frase
+
+La batería **se llena solo con el sol que sobra** y **se vacía cuando el campus consume más de lo que da el sol**, sobre todo en la franja cara de 14 a 17 h. Nunca se carga comprando a la red.
+
+Así, la energía solar del mediodía, que de otro modo se regalaría al SIN a bajo precio, sustituye a la energía que habría que comprar por la tarde, cuando la red quema búnker.
+
+### Cómo decide, hora por hora
+
+Al empezar el día, con el pronóstico de 24 h, el controlador hace **una** pregunta: **¿habrá pico?** Es decir, ¿hay alguna hora entre las 14 y las 17 h en la que la demanda prevista supere a la solar prevista? Luego, en cada hora, solo mira si **sobra o falta sol**:
+
+```mermaid
+flowchart TD
+    D["Inicio del día<br/>¿Alguna hora de 14 a 17 h con demanda > solar?<br/>→ día CON pico o SIN pico"] --> H{"En esta hora,<br/>¿sobra o falta sol?"}
+    H -->|"Sobra sol"| S{"¿Día SIN pico y pronóstico<br/>fiable (P calibrada ≥ 95 %)?"}
+    S -->|"Sí"| E["Exporta<br/>el excedente se vende al SIN<br/>la batería no se toca"]
+    S -->|"No"| C["Carga<br/>el excedente va a la batería<br/>(si ya está llena, se exporta)"]
+    H -->|"Falta sol"| F{"¿Día CON pico?<br/>¿Qué hora es?"}
+    F -->|"Sí · de 14 a 17 h"| PS["Peak shaving<br/>la batería cubre el déficit"]
+    F -->|"Sí · después de las 17 h"| DT["Descarga tras el pico<br/>la batería cubre lo que pueda"]
+    F -->|"No, o antes de las 14 h"| A["Autoconsumo<br/>el déficit se compra a la red"]
+
+    classDef base fill:#151B2E,stroke:#7FA8FF,color:#F3F5F7
+    classDef bat fill:#151B2E,stroke:#FF8A4C,color:#F3F5F7
+    classDef red fill:#151B2E,stroke:#64A8F5,color:#F3F5F7
+    classDef sol fill:#151B2E,stroke:#2DD4AE,color:#F3F5F7
+    class D,H,S,F base
+    class C,PS,DT bat
+    class E red
+    class A sol
+```
+
+| Régimen | Cuándo | Qué pasa con la energía |
+| :--- | :--- | :--- |
+| **Carga** | Sobra sol y hay pico previsto (o el pronóstico no es fiable). | El excedente se guarda en la batería en vez de exportarse. |
+| ***Peak shaving*** | Falta sol, día con pico, de 14 a 17 h. | La batería cubre el déficit y no se compra energía cara. |
+| **Descarga tras el pico** | Falta sol, día con pico, después de las 17 h. | Lo que quede en la batería cubre la tarde-noche (`descarga_tras_pico`, desactivable). |
+| **Exporta** | Sobra sol, día sin pico y P calibrada ≥ 95 % (fines de semana, vacaciones). | El excedente se vende al SIN; la batería descansa y no se desgasta. |
+| **Autoconsumo** | Cualquier otro caso (noche, mañana, días sin pico). | El sol cubre lo que puede y el resto se compra a la red. |
+
+Si la batería se vacía hasta la reserva o llega a su potencia máxima, lo que falta se compra a la red. `balance.py` comprueba en cada hora que $C_t = G_t + PV_t + B^{\text{descarga}}_t - B^{\text{carga}}_t - X_t$.
+
+### Los cuatro números de la batería
+
+| Parámetro | Qué limita | Demo |
+| :--- | :--- | ---: |
+| Capacidad | Cuánta energía cabe. | 1.500 kWh |
+| Potencia máxima | Cuánta energía entra o sale en una hora. | 300 kW |
+| Reserva mínima | Lo que nunca se descarga (protege la batería). | 100 kWh |
+| Eficiencia de carga | De cada kWh que entra se guarda el 95 %. | 0,95 |
+
+En el dashboard, «Probar otra batería» cambia estos valores y recalcula el plan (`POST /api/v1/dispatch/plan`).
+
+### Un día de ejemplo (demo, hora de Managua)
+
+Día laborable con pico previsto. La batería empieza con 500 kWh.
+
+| Hora | Régimen | Demanda | Solar | Red | Batería | Energía guardada al final |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| 00–07 h | Autoconsumo | 71–204 | 0–136 | 69–73 kWh/h | — | 500 kWh |
+| 08–14 h | **Carga** | 223 → 358 | 262–524 | 0 | +1.037 kWh en total | 500 → 1.485 kWh |
+| 15–16 h | ***Peak shaving*** | 375, 361 | 370, 262 | **0** | −105 kWh | 1.380 kWh |
+| 17–23 h | **Descarga tras el pico** | 335 → 71 | 136 → 0 | 34 kWh en total | −1.279 kWh | 100 kWh (reserva) |
+
+Qué se lee aquí:
+
+- **De 8 a 14 h** sobra sol y, como hay pico previsto, **no se exporta**: se guardan 1.037 kWh (985 kWh tras la eficiencia).
+- **A las 14 h** todavía sobra sol, así que la batería sigue cargando aunque ya sea franja pico: el *peak shaving* empieza cuando la demanda supera a la solar (15 h).
+- **De 15 a 17 h** no se compra nada a la red en la franja cara.
+- **Después de las 17 h** la batería cubre casi toda la noche; solo se compran 34 kWh cuando se alcanza la potencia máxima (300 kW) o la reserva.
+- **Sin batería**, ese día se habrían exportado los 1.037 kWh del mediodía y comprado 1.384 kWh más por la tarde y la noche, 105 de ellos en la franja pico.
+
+En el dashboard, «El día del campus» y el gráfico de despacho muestran este mismo plan con un color por régimen: naranja para la batería, ámbar para el *peak shaving*, azul para la red y verde azulado para el sol.
+
+---
+
+## Red mesh DC
+
+Los edificios son nodos de un grafo dirigido unidos por enlaces DC. `mesh.py` resuelve un **MILP** con switches binarios y obtiene los **precios sombra** $\lambda_i$ como duales del PL con los switches fijos. Un enlace se cierra cuando:
+
+$$\text{Costo}_{\text{transferencia}}(i \to j) < \text{Costo}_{\text{ciclado}}(\text{batería central / inversor})$$
+
+```mermaid
+flowchart LR
+    A["Edificio con excedente<br/>λ bajo"] -->|"enlace DC directo"| B["Pabellón con carga térmica<br/>λ alto"]
+    A -.->|"más caro: doble conversión"| INV["Inversor / batería central"]
+    INV -.-> B
+
+    classDef nodo fill:#151B2E,stroke:#2DD4AE,color:#F3F5F7
+    classDef central fill:#151B2E,stroke:#FF8A4C,color:#F3F5F7
+    class A,B nodo
+    class INV central
+```
+
+Endpoint: `POST /api/v1/mesh/solve`.
+
+---
+
+## Puesta en marcha
+
+Requisitos: Python 3.10+ y Node 20.19+ (Vite 8).
+
+```bash
+python -m pip install -e ".[dev]"          # incluye openpyxl para Excel
+uvicorn solarnexus.api.main:app --reload   # API en http://localhost:8000 (docs en /docs)
+```
+
+Cargar la demo de 365 días y pronosticar el día siguiente:
 
 ```bash
 python -m solarnexus.estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx --destino http://localhost:8000
 python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --enviar
 ```
 
-Después, en el dashboard, «Calcular el despacho» genera el plan de batería de ese pronóstico.
+Dashboard, en otra terminal:
 
-> [!IMPORTANT]
-> Con los datos de demostración, la probabilidad sin calibrar promete ~95–99 % de aciertos dentro del margen, pero en el backtest solo se cumple el 62–70 %: al pronosticar con regresores esperados el modelo es demasiado confiado ($k \approx 2{,}2$–$2{,}4$). Sin calibrar, la compuerta de exportación (≥ 95 %) autorizaría decisiones que no son seguras.
+```bash
+cd frontend
+cp .env.example .env      # Windows: Copy-Item .env.example .env
+npm install
+npm run dev               # http://localhost:5173
+```
 
-### Estructura del código
+En el dashboard, «Calcular el despacho» genera el plan de batería del pronóstico.
 
-| Módulo | Contenido |
+### CLI de estadística
+
+| Comando | Qué hace |
 | :--- | :--- |
-| `src/solarnexus/config.py` | Parámetros: ventana pico (14–17 h), $\alpha$, $\delta$ y rejilla de $T_b$. |
-| `src/solarnexus/balance.py` | Ecuaciones de balance base y extendida; `FlujosEnergia` valida que cada intervalo cuadre. |
-| `src/solarnexus/oraculo.py` | Modelo 3P log-lineal por MCO, selección de $T_b$ por mínimo AIC (también en escala EViews), error estándar del pronóstico y $P(\lvert Z\rvert \le \delta/\hat\sigma_f)$. |
-| `src/solarnexus/despacho.py` | Batería y controlador con los regímenes de carga, *peak shaving*, exportación y autoconsumo. |
-| `src/solarnexus/mesh.py` | Red mesh DC como MILP (switches binarios) y precios sombra $\lambda_i$ como duales del PL con los switches fijos. |
-| `src/solarnexus/periodos.py` | Comparación entre periodos: test de Chow, diferencias de coeficientes, AIC y ahorro normalizado. |
-| `src/solarnexus/indicadores.py` | Indicadores anuales de sostenibilidad y su comparación (puntos porcentuales, variación relativa, mejora). |
-| `src/solarnexus/datos.py` | Generador de datos horarios sintéticos con coeficientes conocidos; carga y exportación CSV. |
-| `src/solarnexus/web/` | API FastAPI y página web (HTML, CSS y JavaScript con Chart.js). |
-| `src/solarnexus/estadistica/` | Validación (ASHRAE 14, diagnósticos, HAC), calibración, pronóstico y cliente del backend. |
-| `src/solarnexus/__main__.py` | Demostración de punta a punta. |
+| `validar` | ASHRAE 14, diagnósticos (DW, BG, BP, JB, HAC) y calibración. `--desde` descarta datos anteriores a un quiebre. |
+| `pronosticar` | Pronóstico en el formato de `POST /api/v1/forecasts`; `--api … --enviar` lee `/measurements` y lo envía. |
+| `subir` | Sube el historial (`--csv` o `--excel`) al backend, completando antes el clima. |
+| `exportar` | Exporta los datos a CSV para el análisis en R. |
+| `clima` | Descarga el clima horario de Managua a CSV. |
 
-> [!NOTE]
-> Decisiones de esta primera versión que conviene revisar: intervalos horarios (el $CDD$ se calcula como grados-hora), el excedente que no cabe en la batería durante el régimen de carga se exporta en lugar de desperdiciarse, y, en días con pico previsto, la batería descarga en la ventana pico y después usa lo que le quede para cubrir el déficit de la tarde-noche (`descarga_tras_pico`, desactivable en `Parametros`).
+Con clave de API, se toma de `SOLARNEXUS_API_KEY` y se envía como `X-API-Key` solo al backend.
 
+### Otros comandos
+
+```bash
+python -m solarnexus                  # demostración: pronóstico + despacho de un día laborable
+python -m solarnexus --dia finde      # día de fin de semana (régimen de exportación)
+python -m pytest                      # pruebas
+docker compose up --build             # API + PostgreSQL (copia antes .env.example a .env)
+```
 
 ---
 
-## Backend REST API (rama C.santana)
+## API REST
 
-La rama C.santana incorpora una API REST para el trabajo paralelo de backend, frontend y estadística.
+FastAPI + SQLAlchemy (SQLite en local, PostgreSQL configurable) y migraciones Alembic. Prefijo `/api/v1`; contrato completo en [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md).
 
-### Iniciar localmente
-
-~~~bash
-python -m pip install -e ".[dev]"
-uvicorn solarnexus.api.main:app --reload
-~~~
-
-La API queda disponible en http://localhost:8000 y su documentación interactiva en http://localhost:8000/docs. Por defecto utiliza SQLite en solarnexus.db.
-
-Para iniciar API y PostgreSQL con Docker:
-
-~~~bash
-docker compose up --build
-~~~
-
-### Componentes del backend
-
-- Telemetría: carga por lotes, consulta histórica y última medición.
-- Pronósticos: recepción y persistencia de resultados calculados por el módulo estadístico.
-- Despacho: cálculo y persistencia de planes usando el controlador energético existente.
-- Red Mesh DC: endpoint para resolver la optimización MILP con los nodos y enlaces recibidos.
-- Persistencia: SQLAlchemy con SQLite local y PostgreSQL configurable.
-- Validación y documentación: Pydantic, OpenAPI, Swagger y pruebas con pytest.
-
-La especificación de integración para frontend y estadística está en [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+| Método | Ruta | Para qué |
+|---|---|---|
+| GET | `/health` | Estado de la API y la base de datos |
+| GET / PUT | `/campus` | Configuración del campus |
+| POST | `/measurements/batch` | Importar de 1 a 1.000 horas de mediciones |
+| GET | `/measurements`, `/measurements/latest` | Historial y última medición |
+| POST | `/forecasts` | Guardar un pronóstico del módulo estadístico |
+| GET | `/forecasts/latest`, `/forecasts/{id}` | Leer pronósticos |
+| GET | `/forecasts/{id}/statistics` | Salida estadística del modelo al estilo de EViews |
+| POST | `/dispatch/plan` | Calcular y guardar un plan de despacho |
+| GET | `/dispatch/latest`, `/dispatch/{id}` | Leer planes |
+| POST | `/mesh/solve` | Optimizar la red mesh DC |
+| GET | `/dashboard/summary` | Indicadores agregados |
+| GET | `/weather` | Clima actual y 24 h (Open-Meteo, caché de 10 min) |
 
 > [!WARNING]
-> Esta API es un backend de desarrollo con clave de servicio opcional y migraciones versionadas. No implementa cuentas de usuario ni controla medidores, inversores o equipos físicos. No debe exponerse a Internet con datos reales sin una capa de autenticación/autorización y controles operativos adecuados.
+> Es un backend de desarrollo: clave de servicio opcional, **sin cuentas de usuario todavía** (el contrato de `POST /auth/login` está en [`frontend/README.md`](frontend/README.md#inicio-de-sesión)) y sin control de equipos físicos. No debe exponerse a Internet con datos reales.
 
+- Con `SOLARNEXUS_ENV=production` el servicio exige una clave de al menos 32 caracteres.
+- La clave compartida nunca va en el bundle del frontend: usar un proxy del mismo origen.
+- Ubicación del clima: `SOLARNEXUS_WEATHER_LATITUDE`, `SOLARNEXUS_WEATHER_LONGITUDE`, `SOLARNEXUS_WEATHER_TIMEZONE`.
 
-### Seguridad y migraciones
+---
 
-- El servicio aplica migraciones Alembic al iniciar. El esquema inicial está versionado en `migrations/versions`.
-- En desarrollo, la clave de API es opcional. Configura `SOLARNEXUS_API_KEY` para exigir el encabezado `X-API-Key` en las rutas de negocio.
-- Con `SOLARNEXUS_ENV=production`, el servicio no inicia si no existe una clave de al menos 32 caracteres.
-- No incluyas la clave compartida dentro del bundle público del frontend. Para una SPA pública utiliza un proxy/backend del mismo origen o autenticación por usuario.
-- Copia `.env.example` a `.env` y reemplaza las claves de ejemplo antes de levantar Docker Compose.
-- `GET /api/v1/dashboard/summary` devuelve los indicadores agregados para el panel de control.
+## Dashboard
 
+React 19 + Vite en [`frontend/`](frontend/README.md), con el **manual de marca v1.0** ([`marca/`](marca/README.md)): tokens como fuente única, fondo aurora, tema oscuro y claro, cifras en formato es-NI.
 
-## React dashboard
+- Resumen del pico, pronóstico, despacho por hora, mediciones y red DC.
+- «Estadísticas del modelo»: ecuación MCO/HAC, residuos, real vs. ajustado, selección de $T_b$ y evaluación.
+- «Exportar» a Excel, JSON o PDF: lo medido, lo esperado (el pronóstico incluye sus tablas estadísticas) y el modelo.
+- Inicio de sesión en `/#/login`, listo para el backend de usuarios.
 
-The React + Vite dashboard is in `frontend/`. Start the API from the repository
-root and the frontend from a second terminal:
+La web antigua en `src/solarnexus/web/` (`solarnexus-web`, con indicadores de sostenibilidad entre periodos y test de Chow) sigue disponible mientras se migra al dashboard.
 
-```bash
-python -m pip install -e ".[dev]"
-uvicorn solarnexus.api.main:app --reload
+---
 
-cd frontend
-cp .env.example .env
-npm install
-npm run dev
-```
+## Estructura del repositorio
 
-Vite proxies `/api/v1` to the backend during development. See
-[`frontend/README.md`](frontend/README.md) for proxy, API-key and production
-reverse-proxy configuration.
+| Ruta | Contenido |
+| :--- | :--- |
+| `src/solarnexus/config.py` | Ventana pico (14–17 h), $\alpha$, $\delta$ y rejilla de $T_b$. |
+| `src/solarnexus/balance.py` | Ecuaciones de balance; `FlujosEnergia` valida cada intervalo. |
+| `src/solarnexus/oraculo.py` | Modelo 3P por MCO, $T_b$ por AIC, $\hat\sigma_f$ y probabilidad dentro del margen. |
+| `src/solarnexus/despacho.py` | Batería y controlador de regímenes. |
+| `src/solarnexus/mesh.py` | Red mesh DC como MILP y precios sombra. |
+| `src/solarnexus/periodos.py` | Comparación entre periodos: Chow, coeficientes, AIC y ahorro normalizado. |
+| `src/solarnexus/indicadores.py` | Indicadores anuales de sostenibilidad. |
+| `src/solarnexus/datos.py` | Simulador de datos, carga CSV y Excel (`cargar_excel`). |
+| `src/solarnexus/estadistica/` | Validación, diagnósticos, calibración, pronóstico, informe tipo EViews y cliente del backend. |
+| `src/solarnexus/api/` | API REST (routers, modelos, esquemas). |
+| `src/solarnexus/web/` | Web antigua (FastAPI + Chart.js). |
+| `frontend/` | Dashboard React. |
+| `marca/` | Manual de marca: tokens, logos e iconos SVG. |
+| `analisis/` | Análisis econométrico en R. |
+| `datos_demo/` | Excel de demostración de 365 días. |
+| `migrations/` | Migraciones Alembic. |
+| `tests/` | Pruebas con pytest. |
 
+> [!NOTE]
+> Decisiones a revisar: los intervalos son horarios (el $CDD$ son grados-hora) y, en régimen de carga, el excedente que no cabe en la batería se exporta en vez de perderse.
 
-### Clima y radiación solar
+---
 
-El backend consulta Open-Meteo mediante `GET /api/v1/weather` y el dashboard
-muestra condiciones actuales, pronóstico horario y radiación solar estimada.
-La respuesta se almacena en caché durante 10 minutos. La ubicación predeterminada
-es el campus UAM en Managua; puede configurarse con las variables
-`SOLARNEXUS_WEATHER_LATITUDE`, `SOLARNEXUS_WEATHER_LONGITUDE` y
-`SOLARNEXUS_WEATHER_TIMEZONE`. Los datos meteorológicos son contexto y todavía
-no alimentan automáticamente el modelo estadístico ni el despacho.
+## Trabajo en equipo
+
+- `main` es la rama estable; se integra solo por PR revisado.
+- Una rama por tarea, desde la rama de integración vigente: `feat/…`, `fix/…`, `docs/…`. No `frontend/…` ni `backend/…`: ya existe una rama llamada `frontend`.
+- Commits `tipo(ámbito): descripción`, por ejemplo `feat(api): importar Excel desde la web`.
+- Antes del PR: `python -m pytest`, `npm run lint` y `npm run build` sin errores.
+- Nada de `push --force` en ramas compartidas. No se suben `.env`, bases `*.db` ni `.claude/`.
+- Todo lo visual sigue [`marca/README.md`](marca/README.md).
+
+---
+
+**Documento base:** *Whitepaper: Optimización ambiental sin hardware en el campus UAM (Managua)*.
