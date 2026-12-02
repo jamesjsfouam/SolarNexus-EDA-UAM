@@ -1,0 +1,182 @@
+/* SolarNexus · tokens de marca v1.0
+   Fuente de verdad del dashboard (React) y la web (HTML/CSS).
+   Tema oscuro por defecto; data-theme="light" para informes e impresión.
+   Contrastes WCAG 2.x calculados sobre --color-surface. */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Neutros y superficies */
+  --color-bg: #0A1022;
+  --color-surface: #151B2E;
+  --color-surface-sunken: #11182B;
+  --color-surface-hover: #222B42;
+  --color-border: #2A3247;
+  --color-border-strong: #3A4560;
+  --color-text: #F3F5F7;            /* 15,7:1 */
+  --color-text-2: #A9B4C8;          /* 8,2:1 */
+  --color-text-disabled: #67728C;   /* 3,6:1 — solo elementos inactivos */
+
+  /* Acento (interfaz) */
+  --color-accent: #7FA8FF;          /* 7,3:1 */
+  --color-accent-hover: #9BBBFF;
+  --color-accent-active: #6A95EE;
+  --color-on-accent: #0A1022;       /* 8,1:1 */
+  --color-focus: #7FA8FF;
+
+  /* Datos: significado fijo en toda la app */
+  --color-data-demand: #F3F5F7;
+  --color-data-grid: #64A8F5;       /* 6,9:1 */
+  --color-data-solar: #2DD4AE;      /* 9,1:1 */
+  --color-data-battery: #FF8A4C;    /* 7,3:1 */
+  --color-data-period-a: #5B9BEA;   /* 6,0:1 */
+  --color-data-period-b: #5BD08A;   /* 8,8:1 */
+  --color-data-threshold: #F5B83D;
+  --color-data-extra: #C4B5FD;      /* siempre discontinua */
+
+  /* Estados (siempre con icono y texto) */
+  --color-ok: #4ADE6A;    --color-ok-bg: #13301F;    /* 8,1:1 */
+  --color-warn: #FFC94A;  --color-warn-bg: #33290F;  /* 9,4:1 */
+  --color-crit: #FF7A7A;  --color-crit-bg: #3A1A20;  /* 6,2:1 */
+
+  /* Aurora */
+  --aurora-indigo: #6366F1;
+  --aurora-amber: #F5B83D;
+  --aurora-cyan: #22D3EE;
+  --aurora-emerald: #10B981;
+  --aurora-violet: #8B5CF6;
+
+  /* Vidrio */
+  --glass-1-bg: rgba(21, 27, 46, .55);
+  --glass-1-border: rgba(255, 255, 255, .12);
+  --glass-1-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 0 24px rgba(127, 168, 255, .06), 0 16px 40px rgba(0, 0, 0, .35);
+  --glass-2-bg: rgba(21, 27, 46, .80);
+  --glass-2-border: rgba(255, 255, 255, .14);
+  --glass-2-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 0 16px rgba(127, 168, 255, .05), 0 6px 16px rgba(0, 0, 0, .30);
+  --glass-3-bg: rgba(27, 34, 56, .92);
+  --glass-3-border: rgba(255, 255, 255, .18);
+  --glass-3-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 12px 32px rgba(0, 0, 0, .45);
+  --plate-bg: rgba(17, 24, 43, .94);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #F6F7F5;
+  --color-surface: #FFFFFF;
+  --color-surface-sunken: #ECEEEA;
+  --color-surface-hover: #ECEEEA;
+  --color-border: #DADDD7;
+  --color-border-strong: #BEC2BB;
+  --color-text: #191919;            /* 17,6:1 */
+  --color-text-2: #5E635C;          /* 6,2:1 */
+  --color-text-disabled: #9A9F97;
+  --color-accent: #1B64BE;          /* 5,8:1 */
+  --color-accent-hover: #1858A8;
+  --color-accent-active: #154D93;
+  --color-on-accent: #FFFFFF;       /* 5,8:1 */
+  --color-focus: #1B64BE;
+  --color-data-demand: #191919;
+  --color-data-grid: #257DE0;       /* 4,1:1 */
+  --color-data-solar: #00997A;      /* 3,6:1 */
+  --color-data-battery: #D9601F;    /* 3,7:1 */
+  --color-data-period-a: #3B6FD9;   /* 4,7:1 */
+  --color-data-period-b: #23864C;   /* 4,6:1 */
+  --color-data-threshold: #A86A00;
+  --color-data-extra: #7C3AED;
+  --color-ok: #06701A;    --color-ok-bg: #E8F5EA;    /* 5,6:1 */
+  --color-warn: #8F5B00;  --color-warn-bg: #FFF4D6;  /* 5,2:1 */
+  --color-crit: #C42F30;  --color-crit-bg: #FDECEC;  /* 4,8:1 */
+  --glass-1-bg: rgba(255, 255, 255, .55);
+  --glass-1-border: rgba(255, 255, 255, .75);
+  --glass-1-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 12px 32px rgba(25, 25, 25, .08);
+  --glass-2-bg: rgba(255, 255, 255, .82);
+  --glass-2-border: rgba(255, 255, 255, .95);
+  --glass-2-shadow: 0 4px 12px rgba(25, 25, 25, .06);
+  --glass-3-bg: rgba(255, 255, 255, .94);
+  --glass-3-border: #DADDD7;
+  --glass-3-shadow: 0 12px 28px rgba(25, 25, 25, .14);
+  --plate-bg: rgba(255, 255, 255, .96);
+}
+
+:root {
+  /* Tipografía */
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --text-display: 600 3.5rem/4rem var(--font-sans);     /* 56/64, −0,03em */
+  --text-h1: 600 2.5rem/3rem var(--font-sans);          /* 40/48, −0,025em */
+  --text-h2: 600 2rem/2.5rem var(--font-sans);          /* 32/40, −0,02em */
+  --text-h3: 600 1.5rem/2rem var(--font-sans);          /* 24/32, −0,015em */
+  --text-h4: 600 1.25rem/1.75rem var(--font-sans);      /* 20/28, −0,01em */
+  --text-kpi: 600 2.25rem/2.75rem var(--font-sans);     /* 36/44, tabular */
+  --text-body: 400 1rem/1.5rem var(--font-sans);        /* 16/24 */
+  --text-small: 400 .875rem/1.25rem var(--font-sans);   /* 14/20 */
+  --text-caption: 500 .75rem/1rem var(--font-sans);     /* 12/16, +0,01em */
+  --text-label: 600 .75rem/1rem var(--font-sans);       /* 12/16, mayúsculas +0,08em */
+  --text-axis: 400 .6875rem/.875rem var(--font-mono);   /* 11/14, +0,02em */
+
+  /* Radios */
+  --radius-input: 6px;
+  --radius-btn: 8px;
+  --radius-card: 12px;
+  --radius-panel: 16px;
+  --radius-glass: 28px;
+  --radius-pill: 999px;
+
+  /* Trazos y foco */
+  --stroke-border: 1px;
+  --stroke-icon: 2px;
+  --stroke-icon-sm: 1.5px;
+  --stroke-chart: 2px;
+  --focus-ring: 2px solid var(--color-focus);
+  --focus-offset: 2px;
+
+  /* Blur */
+  --blur-glass-1: blur(24px) saturate(160%);
+  --blur-glass-2: blur(16px) saturate(140%);
+  --blur-glass-3: blur(12px) saturate(120%);
+
+  /* Espaciado (8 pt) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px; --space-5: 24px;
+  --space-6: 32px; --space-7: 48px; --space-8: 64px; --space-9: 96px;
+  --container: 1200px;
+  --touch-min: 44px;
+
+  /* Movimiento */
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0, 1);
+  --ease-exit: cubic-bezier(.3, 0, 1, 1);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    /* Copia de [data-theme="light"] si se quiere seguir al sistema.
+       El dashboard fija data-theme en <html> y no depende de esta regla. */
+  }
+}
+
+/* Utilidades de superficie */
+.glass-1 { background: var(--glass-1-bg); border: 1px solid var(--glass-1-border); border-radius: var(--radius-glass);
+  box-shadow: var(--glass-1-shadow); -webkit-backdrop-filter: var(--blur-glass-1); backdrop-filter: var(--blur-glass-1); }
+.glass-2 { background: var(--glass-2-bg); border: 1px solid var(--glass-2-border); border-radius: var(--radius-panel);
+  box-shadow: var(--glass-2-shadow); -webkit-backdrop-filter: var(--blur-glass-2); backdrop-filter: var(--blur-glass-2); }
+.glass-3 { background: var(--glass-3-bg); border: 1px solid var(--glass-3-border); border-radius: var(--radius-card);
+  box-shadow: var(--glass-3-shadow); -webkit-backdrop-filter: var(--blur-glass-3); backdrop-filter: var(--blur-glass-3); }
+.plate { background: var(--plate-bg); border: 1px solid var(--color-border); border-radius: var(--radius-panel); }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-1, .glass-2, .glass-3 { background: var(--color-surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-1, .glass-2, .glass-3 { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-surface); }
+}
+
+:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
