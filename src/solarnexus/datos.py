@@ -1,4 +1,4 @@
-"""Datos horarios del campus: generador SINTÉTICO y carga/exportación en CSV.
+"""Datos horarios del campus: generador SINTÉTICO y carga/exportación en CSV y Excel.
 
 El generador no produce mediciones reales: sirve para probar el pipeline mientras
 llegan los datos de la estación Copérnico, el registro académico y Solar Jaguar.
@@ -11,6 +11,11 @@ Formato CSV (una fila por hora, cabecera obligatoria):
 - fecha: ISO 8601 (hora local). temperatura en °C. humedad en fracción (o en %, se
   convierte si algún valor supera 1). actividad en (0, 1]. area en m². consumo y pv en kWh.
 - pv es opcional (se toma 0 si falta).
+- temperatura y humedad pueden faltar si se cargan con clima_opcional=True: el componente
+  estadístico las completa con Open-Meteo o NASA POWER mientras no haya datos de Copérnico.
+
+Excel (.xlsx): las mismas columnas en la hoja «Mediciones» (ver `cargar_excel`); la fecha
+puede ser una celda de fecha de Excel. Ejemplo: datos_demo/consumo_campus_365_dias.xlsx.
 """
 
 from __future__ import annotations
@@ -18,6 +23,8 @@ from __future__ import annotations
 import csv
 import io
 from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 
@@ -141,21 +148,39 @@ def generar_anio_demo(semilla: int = 3) -> SerieCampus:
     )
 
 
-def cargar_csv(texto: str) -> SerieCampus:
+COLUMNAS_CLIMA = ("temperatura", "humedad")
+
+
+def cargar_csv(texto: str, clima_opcional: bool = False) -> SerieCampus:
+    """Lee el CSV horario del campus.
+
+    Con `clima_opcional=True` las columnas `temperatura` y `humedad` pueden faltar o venir
+    vacías: quedan como NaN y deben completarse después con una API de clima
+    (solarnexus.estadistica.fuentes.completar_clima). Es el caso normal mientras no haya
+    datos de la estación Copérnico.
+    """
     lector = csv.DictReader(io.StringIO(texto.lstrip("﻿")))
     if lector.fieldnames is None:
         raise ValueError("El CSV está vacío")
     cabecera = {c.strip().lower() for c in lector.fieldnames}
-    faltan = [c for c in COLUMNAS if c != "pv" and c not in cabecera]
+    opcionales = {"pv"} | (set(COLUMNAS_CLIMA) if clima_opcional else set())
+    faltan = [c for c in COLUMNAS if c not in opcionales and c not in cabecera]
     if faltan:
         raise ValueError(f"Faltan columnas en el CSV: {', '.join(faltan)}")
 
     filas = [{k.strip().lower(): (v or "").strip() for k, v in fila.items() if k} for fila in lector]
     if len(filas) < 24:
         raise ValueError("El CSV necesita al menos 24 filas horarias")
+
+    def numero(f: dict, c: str) -> float:
+        valor = f.get(c, "")
+        if valor == "" and clima_opcional and c in COLUMNAS_CLIMA:
+            return float("nan")
+        return float(valor)
+
     try:
         fechas = np.array([np.datetime64(f["fecha"].replace(" ", "T"), "h") for f in filas])
-        col = {c: np.array([float(f[c]) for f in filas]) for c in COLUMNAS[1:6]}
+        col = {c: np.array([numero(f, c) for f in filas]) for c in COLUMNAS[1:6]}
         pv = np.array([float(f.get("pv") or 0) for f in filas])
     except (KeyError, ValueError) as e:
         raise ValueError(f"Valor no válido en el CSV: {e}") from e
@@ -163,7 +188,9 @@ def cargar_csv(texto: str) -> SerieCampus:
     orden = np.argsort(fechas, kind="stable")
     if np.any(np.diff(fechas[orden]) == np.timedelta64(0, "h")):
         raise ValueError("Hay fechas repetidas en el CSV")
-    if np.nanmax(col["humedad"]) > 1:
+    if not clima_opcional and np.isnan(col["temperatura"]).any():
+        raise ValueError("Hay horas sin temperatura en el CSV")
+    if not np.isnan(col["humedad"]).all() and np.nanmax(col["humedad"]) > 1:
         col["humedad"] = col["humedad"] / 100
     return SerieCampus(
         fechas=fechas[orden],
@@ -186,3 +213,49 @@ def a_csv(serie: SerieCampus) -> str:
             f"{o.area[i]:.1f}", f"{o.consumo[i]:.2f}", f"{serie.pv[i]:.2f}",
         ])
     return salida.getvalue()
+
+
+HOJA_EXCEL = "Mediciones"
+
+
+def cargar_excel(fuente: str | Path | bytes, hoja: str = HOJA_EXCEL, clima_opcional: bool = False) -> SerieCampus:
+    """Lee un Excel (.xlsx) con las mismas columnas que el CSV horario.
+
+    Toma la hoja `hoja` («Mediciones» por defecto; si el libro tiene una sola hoja, usa esa).
+    La fecha puede ser una celda de fecha de Excel o texto ISO. Convierte la hoja al CSV
+    horario y lo valida con `cargar_csv`, así ambos formatos aplican exactamente las mismas reglas.
+    Necesita openpyxl (pip install "solarnexus[excel]").
+    """
+    try:
+        from openpyxl import load_workbook
+    except ImportError as e:  # pragma: no cover - depende del entorno
+        raise ValueError('Leer Excel necesita openpyxl: pip install "solarnexus[excel]"') from e
+
+    origen = io.BytesIO(fuente) if isinstance(fuente, bytes) else fuente
+    try:
+        libro = load_workbook(origen, read_only=True, data_only=True)
+    except Exception as e:  # openpyxl lanza varios tipos según el archivo dañado
+        raise ValueError(f"No se pudo abrir el Excel: {e}") from e
+    try:
+        if hoja in libro.sheetnames:
+            ws = libro[hoja]
+        elif len(libro.sheetnames) == 1:
+            ws = libro.worksheets[0]
+        else:
+            raise ValueError(f"El Excel no tiene la hoja «{hoja}» (hojas: {', '.join(libro.sheetnames)})")
+
+        def celda(v) -> str:
+            if v is None:
+                return ""
+            if isinstance(v, datetime):
+                return v.strftime("%Y-%m-%dT%H:%M")
+            return str(v)
+
+        salida = io.StringIO()
+        w = csv.writer(salida, lineterminator="\n")
+        for fila in ws.iter_rows(values_only=True):
+            if fila and any(v is not None for v in fila):
+                w.writerow([celda(v) for v in fila])
+    finally:
+        libro.close()
+    return cargar_csv(salida.getvalue(), clima_opcional=clima_opcional)

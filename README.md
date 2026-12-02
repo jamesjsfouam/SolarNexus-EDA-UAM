@@ -255,6 +255,56 @@ La web (`src/solarnexus/web/`) tiene tres partes:
 
 Arranca con un año sintético (vacaciones y una mejora de eficiencia del 8 % desde el 1 de agosto de 2026) y admite subir un CSV horario con las columnas `fecha,temperatura,humedad,actividad,area,consumo,pv`. La documentación interactiva de la API está en `/docs`.
 
+### Componente estadístico (rama `estadistica`)
+
+El **análisis econométrico** (elección del modelo, quiebres de Bai-Perron, raíz unitaria, diagnósticos e informe) se hace en **R**, en [`analisis/`](analisis/README.md). El **pronóstico operativo** que se envía al backend sigue en Python, y `analisis/contraste_python.R` comprueba que los dos lenguajes estiman lo mismo.
+
+`src/solarnexus/estadistica/` es la parte que, según el contrato del backend (`docs/API_CONTRACT.md` en la rama `C.santana`), ajusta y valida el modelo econométrico y produce los pronósticos para `POST /api/v1/forecasts`.
+
+```bash
+python -m solarnexus.estadistica validar --desde 2026-08-01            # ASHRAE 14, diagnósticos y calibración
+python -m solarnexus.estadistica pronosticar --desde 2026-08-01 --salida pronostico.json
+python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --enviar   # lee /measurements y envía
+```
+
+| Paso | Qué hace |
+| :--- | :--- |
+| Ajuste | Modelo 3P log-lineal con $T_b$ por mínimo AIC; `--desde` descarta datos anteriores a un quiebre estructural. |
+| Diagnósticos | Durbin-Watson, Breusch-Godfrey (24 rezagos), Breusch-Pagan, Jarque-Bera y errores HAC de Newey-West. |
+| Validación | Backtest día a día fuera de muestra con criterios ASHRAE Guideline 14 (horario: CV(RMSE) ≤ 30 %, \|NMBE\| ≤ 10 %). |
+| Calibración | Factor $k$ que escala $\hat\sigma_f$ para que $P(\lvert e \rvert \le \delta)$ coincida con la frecuencia observada en el backtest. |
+| Pronóstico | Regresores por escenario climatológico (misma hora, últimos 28 días del mismo tipo), demanda media con corrección de Duan, salida en hora de Managua (UTC−6). |
+| Integración | Cliente HTTP sin dependencias: pagina `GET /api/v1/measurements` (humedad % → fracción, actividad 0 → 0,01) y envía el pronóstico. Si el backend tiene clave, se toma de la variable `SOLARNEXUS_API_KEY` y se envía como `X-API-Key` (solo al backend, nunca a Open-Meteo ni a NASA POWER). `python -m solarnexus.estadistica subir --csv historial.csv --destino URL` carga el historial al backend completando antes el clima. La prueba `tests/test_integracion_backend.py` recorre el flujo completo contra la API real. |
+| Clima | Sin datos de Copérnico: `--clima open-meteo` (pronóstico; el backtest usa sus pronósticos pasados), `open-meteo-archivo` (ERA5) o `nasa-power`. Con `--kwp` la PV se estima con la radiación de la fuente. `python -m solarnexus.estadistica clima` descarga la serie a CSV. |
+| Historial sin clima | El CSV o la API de la UAM **no necesitan** `temperatura` ni `humedad`: las horas vacías se completan con ERA5 de Open-Meteo, después con sus pronósticos archivados (días recientes) y por último con NASA POWER (`--clima-historial`). Los valores medidos de Copérnico, cuando existan, nunca se sustituyen. |
+| Excel | `--excel archivo.xlsx` (en `validar`, `pronosticar`, `exportar` y `subir`) lee la hoja «Mediciones» con las mismas columnas que el CSV; la fecha puede ser una celda de fecha de Excel. Pasa por las mismas validaciones que el CSV. Requiere `pip install -e ".[excel]"`. |
+
+#### Datos que hay que importar
+
+Una fila por hora (hora local de Managua), en CSV o en Excel:
+
+| Columna | Qué es | Unidad | Obligatoria |
+|---|---|---|---|
+| `fecha` | Inicio de la hora | `AAAA-MM-DD HH:00` | Sí |
+| `temperatura` | Temperatura exterior | °C | Sí (o se completa con APIs) |
+| `humedad` | Humedad relativa | % o fracción 0–1 | Sí (o se completa con APIs) |
+| `actividad` | Índice de actividad académica (1 = campus lleno, ~0,05 = cerrado) | 0–1 | Sí |
+| `area` | Área climatizada en uso | m² | Sí |
+| `consumo` | Energía consumida por el campus en esa hora | kWh | Sí |
+| `pv` | Energía generada por la planta solar en esa hora | kWh | No |
+
+`datos_demo/consumo_campus_365_dias.xlsx` es un ejemplo de 365 días simulados (8.760 horas, del 2 de diciembre de 2025 al 1 de diciembre de 2026) con el simulador del proyecto: clima de Managua, calendario académico con vacaciones, generación solar y consumo del modelo 3P. Para cargarlo y obtener el pronóstico del día siguiente:
+
+```bash
+python -m solarnexus.estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx --destino http://localhost:8000
+python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --enviar
+```
+
+Después, en el dashboard, «Calcular el despacho» genera el plan de batería de ese pronóstico.
+
+> [!IMPORTANT]
+> Con los datos de demostración, la probabilidad sin calibrar promete ~95–99 % de aciertos dentro del margen, pero en el backtest solo se cumple el 62–70 %: al pronosticar con regresores esperados el modelo es demasiado confiado ($k \approx 2{,}2$–$2{,}4$). Sin calibrar, la compuerta de exportación (≥ 95 %) autorizaría decisiones que no son seguras.
+
 ### Estructura del código
 
 | Módulo | Contenido |
@@ -268,7 +318,85 @@ Arranca con un año sintético (vacaciones y una mejora de eficiencia del 8 % de
 | `src/solarnexus/indicadores.py` | Indicadores anuales de sostenibilidad y su comparación (puntos porcentuales, variación relativa, mejora). |
 | `src/solarnexus/datos.py` | Generador de datos horarios sintéticos con coeficientes conocidos; carga y exportación CSV. |
 | `src/solarnexus/web/` | API FastAPI y página web (HTML, CSS y JavaScript con Chart.js). |
+| `src/solarnexus/estadistica/` | Validación (ASHRAE 14, diagnósticos, HAC), calibración, pronóstico y cliente del backend. |
 | `src/solarnexus/__main__.py` | Demostración de punta a punta. |
 
 > [!NOTE]
 > Decisiones de esta primera versión que conviene revisar: intervalos horarios (el $CDD$ se calcula como grados-hora), el excedente que no cabe en la batería durante el régimen de carga se exporta en lugar de desperdiciarse, y, en días con pico previsto, la batería descarga en la ventana pico y después usa lo que le quede para cubrir el déficit de la tarde-noche (`descarga_tras_pico`, desactivable en `Parametros`).
+
+
+---
+
+## Backend REST API (rama C.santana)
+
+La rama C.santana incorpora una API REST para el trabajo paralelo de backend, frontend y estadística.
+
+### Iniciar localmente
+
+~~~bash
+python -m pip install -e ".[dev]"
+uvicorn solarnexus.api.main:app --reload
+~~~
+
+La API queda disponible en http://localhost:8000 y su documentación interactiva en http://localhost:8000/docs. Por defecto utiliza SQLite en solarnexus.db.
+
+Para iniciar API y PostgreSQL con Docker:
+
+~~~bash
+docker compose up --build
+~~~
+
+### Componentes del backend
+
+- Telemetría: carga por lotes, consulta histórica y última medición.
+- Pronósticos: recepción y persistencia de resultados calculados por el módulo estadístico.
+- Despacho: cálculo y persistencia de planes usando el controlador energético existente.
+- Red Mesh DC: endpoint para resolver la optimización MILP con los nodos y enlaces recibidos.
+- Persistencia: SQLAlchemy con SQLite local y PostgreSQL configurable.
+- Validación y documentación: Pydantic, OpenAPI, Swagger y pruebas con pytest.
+
+La especificación de integración para frontend y estadística está en [docs/API_CONTRACT.md](docs/API_CONTRACT.md).
+
+> [!WARNING]
+> Esta API es un backend de desarrollo con clave de servicio opcional y migraciones versionadas. No implementa cuentas de usuario ni controla medidores, inversores o equipos físicos. No debe exponerse a Internet con datos reales sin una capa de autenticación/autorización y controles operativos adecuados.
+
+
+### Seguridad y migraciones
+
+- El servicio aplica migraciones Alembic al iniciar. El esquema inicial está versionado en `migrations/versions`.
+- En desarrollo, la clave de API es opcional. Configura `SOLARNEXUS_API_KEY` para exigir el encabezado `X-API-Key` en las rutas de negocio.
+- Con `SOLARNEXUS_ENV=production`, el servicio no inicia si no existe una clave de al menos 32 caracteres.
+- No incluyas la clave compartida dentro del bundle público del frontend. Para una SPA pública utiliza un proxy/backend del mismo origen o autenticación por usuario.
+- Copia `.env.example` a `.env` y reemplaza las claves de ejemplo antes de levantar Docker Compose.
+- `GET /api/v1/dashboard/summary` devuelve los indicadores agregados para el panel de control.
+
+
+## React dashboard
+
+The React + Vite dashboard is in `frontend/`. Start the API from the repository
+root and the frontend from a second terminal:
+
+```bash
+python -m pip install -e ".[dev]"
+uvicorn solarnexus.api.main:app --reload
+
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Vite proxies `/api/v1` to the backend during development. See
+[`frontend/README.md`](frontend/README.md) for proxy, API-key and production
+reverse-proxy configuration.
+
+
+### Clima y radiación solar
+
+El backend consulta Open-Meteo mediante `GET /api/v1/weather` y el dashboard
+muestra condiciones actuales, pronóstico horario y radiación solar estimada.
+La respuesta se almacena en caché durante 10 minutos. La ubicación predeterminada
+es el campus UAM en Managua; puede configurarse con las variables
+`SOLARNEXUS_WEATHER_LATITUDE`, `SOLARNEXUS_WEATHER_LONGITUDE` y
+`SOLARNEXUS_WEATHER_TIMEZONE`. Los datos meteorológicos son contexto y todavía
+no alimentan automáticamente el modelo estadístico ni el despacho.
