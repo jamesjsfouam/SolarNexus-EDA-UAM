@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      // Los tokens y SVG de marca viven en ../marca (fuente única para toda la plataforma).
+      fs: { allow: ['..'] },
       proxy: {
         '/api': {
           target: env.SOLARNEXUS_API_PROXY_TARGET || 'http://127.0.0.1:8000',

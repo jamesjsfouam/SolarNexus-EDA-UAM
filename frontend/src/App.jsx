@@ -1,19 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BATERIA_DEFECTO, RED_MESH_DEFECTO, cargarDashboard, recalcularDespacho, sembrarDemo } from './api.js'
 import * as mock from './mock.js'
-import { fechaLocal, GLOSARIO, horaLocal, kwh, num1, pct, REGIMENES } from './formato.js'
+import { fechaLocal, GLOSARIO, horaLocal, kwh, num1, pct, REGIMENES, usd } from './formato.js'
 import Ayuda from './components/Ayuda.jsx'
 import { DiaCampus } from './components/DiaCampus.jsx'
 import Guia from './components/Guia.jsx'
 import SelectorTema from './components/SelectorTema.jsx'
+import { Aurora, Logo } from './components/Marca.jsx'
 import {
-  Activity, BatteryCharging, BookOpen, Calculator, ChartColumn, ChartLine, CircleCheck, DatabaseZap, Network,
-  RefreshCw, Sun, Table, TriangleAlert, UtilityPole, WifiOff, Zap,
+  IconoAlertaPico, IconoBateriaCargando, IconoHumedad, IconoNodoDC, IconoPronostico, IconoSol, IconoTermometro, IconoTorreRed,
+} from './components/IconosMarca.jsx'
+import {
+  Activity, BookOpen, Calculator, ChartColumn, CircleCheck, DatabaseZap, Menu, OctagonAlert, RefreshCw,
+  Table, TriangleAlert, WifiOff, X, Zap,
 } from 'lucide-react'
 import {
   GraficoBateria, GraficoDespacho, GraficoMedicionesEnergia, GraficoPronostico, GraficoTemperatura,
 } from './components/Graficos.jsx'
 import RedMesh from './components/RedMesh.jsx'
+
+// Secciones de la página: la cabecera las enlaza (manual de marca, p. 37).
+const SECCIONES = [
+  { id: 'resumen', nombre: 'Resumen' },
+  { id: 'pronostico', nombre: 'Pronóstico' },
+  { id: 'despacho', nombre: 'Despacho' },
+  { id: 'mediciones', nombre: 'Mediciones' },
+  { id: 'red-dc', nombre: 'Red DC' },
+]
 
 // Configuración completa del último despacho guardado; el back guarda también la ventana pico y alpha/delta.
 function bateriaDesdeDespacho(despacho) {
@@ -42,45 +55,53 @@ function descripcionClima(code) {
 }
 
 function horaClima(value, tz) {
-  return new Intl.DateTimeFormat('es-NI', { hour: '2-digit', timeZone: tz }).format(new Date(value))
+  return new Intl.DateTimeFormat('es-NI', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(new Date(value))
 }
 
 function TarjetaClima({ weather, error, timezone }) {
   if (!weather) return (
-    <section className="card weather-card">
-      <div className="card-head"><div><h2>Clima y recurso solar</h2><div className="sub">{error ? 'Servicio meteorológico no disponible' : 'Cargando condiciones…'}</div></div></div>
+    <section className="card vidrio weather-card" aria-labelledby="titulo-clima">
+      <div className="card-head"><div><h2 id="titulo-clima"><IconoSol size={20} aria-hidden="true" />Clima y recurso solar</h2>
+        <div className="sub">{error ? 'El servicio meteorológico no respondió; el resto del panel sigue disponible.' : 'Cargando condiciones…'}</div></div></div>
     </section>
   )
   const now = weather.current
   const hours = weather.hourly.slice(0, 12)
   const peak = [...weather.hourly].sort((a, b) => (b.shortwave_radiation_w_m2 ?? 0) - (a.shortwave_radiation_w_m2 ?? 0))[0]
   return (
-    <section className="card weather-card">
+    <section className="card vidrio weather-card" aria-labelledby="titulo-clima">
       <div className="weather-main">
-        <div><div className="weather-kicker">CONDICIONES ACTUALES · CAMPUS UAM</div>
-          <div className="weather-temp">{Math.round(now.temperature_c)}°<span>C</span></div>
-          <div className="weather-description">{descripcionClima(now.weather_code)} · Sensación {Math.round(now.feels_like_c)}°C</div></div>
-        <div className="weather-stats">
-          <span>Humedad <strong>{now.humidity_pct}%</strong></span>
-          <span>Viento <strong>{Math.round(now.wind_speed_kmh)} km/h</strong></span>
-          <span>Nubosidad <strong>{now.cloud_cover_pct}%</strong></span>
-          <span>Lluvia <strong>{now.precipitation_mm} mm</strong></span>
+        <div>
+          <h2 id="titulo-clima" className="etiqueta">Condiciones actuales en el campus</h2>
+          <div className="weather-temp tabular">{Math.round(now.temperature_c)}<span>°C</span></div>
+          <div className="weather-description">{descripcionClima(now.weather_code)} · sensación {Math.round(now.feels_like_c)} °C</div>
         </div>
+        <dl className="weather-stats">
+          <div><dt><IconoHumedad size={16} aria-hidden="true" />Humedad</dt><dd className="tabular">{now.humidity_pct} %</dd></div>
+          <div><dt><Activity size={16} aria-hidden="true" />Viento</dt><dd className="tabular">{Math.round(now.wind_speed_kmh)} km/h</dd></div>
+          <div><dt><IconoSol size={16} aria-hidden="true" />Nubosidad</dt><dd className="tabular">{now.cloud_cover_pct} %</dd></div>
+          <div><dt><IconoTermometro size={16} aria-hidden="true" />Lluvia</dt><dd className="tabular">{num1(now.precipitation_mm)} mm</dd></div>
+        </dl>
       </div>
       <div className="weather-solar">
-        <div><span className="weather-kicker">RECURSO SOLAR ESTIMADO</span>
-          <strong>{Math.round(peak?.shortwave_radiation_w_m2 ?? 0)} W/m²</strong>
-          <small>Máximo de radiación horaria · {peak ? horaClima(peak.time, timezone) : '--'}</small></div>
-        <span className="weather-provider">Open-Meteo · {weather.cached ? 'caché' : 'actualizado'}</span>
+        <div>
+          <span className="etiqueta">Recurso solar estimado</span>
+          <strong className="tabular">{kwh(Math.round(peak?.shortwave_radiation_w_m2 ?? 0))} W/m²</strong>
+          <small>Máximo de radiación horaria · {peak ? `${horaClima(peak.time, timezone)}:00` : '--'}</small>
+        </div>
+        <span className="weather-provider mono">Open-Meteo · {weather.cached ? 'en caché' : 'actualizado'}</span>
       </div>
-      <div className="weather-hours">
-        {hours.map((hour) => <div className="weather-hour" key={hour.time}>
-          <span>{horaClima(hour.time, timezone)}</span><strong>{Math.round(hour.temperature_c)}°</strong>
-          <small>{Math.round(hour.shortwave_radiation_w_m2 ?? 0)} W/m²</small>
-          <i style={{ height: `${Math.max(3, Math.min(100, (hour.shortwave_radiation_w_m2 ?? 0) / 9))}%` }} />
-        </div>)}
-      </div>
-      {error && <div className="sub weather-note">No se pudo actualizar el clima; el resto del panel sigue disponible.</div>}
+      <ol className="weather-hours" aria-label="Próximas 12 horas">
+        {hours.map((hour) => (
+          <li className="weather-hour" key={hour.time}>
+            <span className="mono">{horaClima(hour.time, timezone)} h</span>
+            <strong className="tabular">{Math.round(hour.temperature_c)}°</strong>
+            <small className="tabular">{kwh(Math.round(hour.shortwave_radiation_w_m2 ?? 0))} W/m²</small>
+            <i style={{ height: `${Math.max(3, Math.min(100, (hour.shortwave_radiation_w_m2 ?? 0) / 9))}%` }} />
+          </li>
+        ))}
+      </ol>
+      {error && <p className="sub weather-note">No se pudo actualizar el clima; se muestran los últimos datos.</p>}
     </section>
   )
 }
@@ -94,11 +115,11 @@ function intervalo(p, slot, points, tz) {
   return { slot, hora, horaLabel: etiqueta(hora), horaSiguienteLabel: etiqueta(horaLocal(siguiente, tz)) }
 }
 
-function Tile({ icono: Icono, label, valor, unidad, nota, ayuda }) {
+function Tile({ icono: Icono, label, valor, unidad, nota, ayuda, color }) {
   return (
-    <div className="tile">
-      <div className="label"><Icono size={16} aria-hidden="true" />{label}{ayuda && <Ayuda texto={ayuda} etiqueta={`Qué es: ${label}`} />}</div>
-      <div className="valor">{valor}{unidad && <span className="unidad">{unidad}</span>}</div>
+    <div className="tile vidrio">
+      <div className="label"><Icono size={18} aria-hidden="true" style={color ? { color } : undefined} />{label}{ayuda && <Ayuda texto={ayuda} etiqueta={`Qué es: ${label}`} />}</div>
+      <div className="valor tabular">{valor}{unidad && <span className="unidad">{unidad}</span>}</div>
       {nota && <div className="nota">{nota}</div>}
     </div>
   )
@@ -144,20 +165,26 @@ function FormBateria({ inicial, onCalcular, ocupado }) {
       <input type="number" min="0" max={max} value={Number.isNaN(cfg[clave]) ? '' : cfg[clave]}
         aria-invalid={Boolean(errores[clave])} aria-describedby={errores[clave] ? `err-${clave}` : undefined}
         onChange={(e) => setCfg({ ...cfg, [clave]: e.target.value === '' ? NaN : Number(e.target.value) })} />
-      {errores[clave] && <span className="error-campo" id={`err-${clave}`}>{errores[clave]}</span>}
+      {errores[clave] && (
+        <span className="error-campo" id={`err-${clave}`}><OctagonAlert size={14} aria-hidden="true" />{errores[clave]}</span>
+      )}
     </label>
   )
   return (
     <form className="form-bateria" noValidate onSubmit={(e) => { e.preventDefault(); if (valido) onCalcular(cfg) }}>
-      {campo('capacity_kwh', 'Capacidad (kWh)')}
-      {campo('power_kw', 'Potencia (kW)')}
-      {campo('initial_soc_kwh', 'Carga inicial (kWh)')}
-      {campo('min_soc_kwh', 'Reserva mínima (kWh)')}
-      {campo('peak_start_hour', 'Pico desde (h)', 23)}
-      {campo('peak_end_hour', 'Pico hasta (h)', 24)}
-      <button className="btn" disabled={ocupado || !valido}>
-        <Calculator size={16} aria-hidden="true" />{ocupado ? 'Calculando…' : 'Recalcular despacho'}
-      </button>
+      <h3 className="form-titulo">Probar otra batería</h3>
+      <div className="form-campos">
+        {campo('capacity_kwh', 'Capacidad (kWh)')}
+        {campo('power_kw', 'Potencia (kW)')}
+        {campo('initial_soc_kwh', 'Carga inicial (kWh)')}
+        {campo('min_soc_kwh', 'Reserva mínima (kWh)')}
+        {campo('peak_start_hour', 'Pico desde (h)', 23)}
+        {campo('peak_end_hour', 'Pico hasta (h)', 24)}
+        <button className="btn btn-primary" disabled={ocupado || !valido} aria-busy={ocupado}>
+          {ocupado ? <RefreshCw size={18} aria-hidden="true" className="girando" /> : <Calculator size={18} aria-hidden="true" />}
+          {ocupado ? 'Recalculando…' : 'Recalcular despacho'}
+        </button>
+      </div>
     </form>
   )
 }
@@ -181,17 +208,26 @@ function Protagonista({ franja, pico }) {
     detalle = `Evitó ${kwh(bateria)} kWh de compra en tarifa de máxima demanda; aún se compran ${kwh(red)} kWh en esa franja.`
   }
   return (
-    <section className="protagonista" aria-label="Resultado del despacho en la franja pico">
-      <BatteryCharging size={28} aria-hidden="true" />
+    <section className="protagonista glass-1" aria-label="Resultado del despacho en la franja pico">
+      <span className="protagonista-icono"><IconoBateriaCargando size={28} aria-hidden="true" /></span>
       <div>
         <p className="protagonista-titulo">{titulo}</p>
         <p className="protagonista-detalle">{detalle}</p>
       </div>
       <div className="protagonista-cifra">
-        <span>{kwh(bateria)}</span>
-        <small>kWh evitados en el pico</small>
+        <span className="tabular">{kwh(bateria)}<small className="mono"> kWh</small></span>
+        <small>evitados en el pico</small>
       </div>
     </section>
+  )
+}
+
+function Aviso({ tipo = 'aviso', icono: Icono, titulo, children, rol = 'status' }) {
+  return (
+    <div className={`aviso glass-3 aviso-${tipo}`} role={rol}>
+      <Icono size={20} aria-hidden="true" />
+      <div><strong>{titulo}</strong>{children}</div>
+    </div>
   )
 }
 
@@ -202,6 +238,7 @@ export default function App() {
   const [verTabla, setVerTabla] = useState(false)
   const [cambio, setCambio] = useState(null) // { red: [antes, después], bateria: [antes, después] }
   const [guiaAbierta, setGuiaAbierta] = useState(false)
+  const [menuAbierto, setMenuAbierto] = useState(false)
 
   useEffect(() => {
     if (!cambio) return undefined
@@ -306,219 +343,251 @@ export default function App() {
   const horaPico = serieDespacho.filter((d) => d.hora >= pico.inicio && d.hora < pico.fin)
   const redEnPico = horaPico.reduce((s, d) => s + d.red, 0)
   const bateriaEnPico = horaPico.reduce((s, d) => s + d.descarga, 0)
+  const hayPanel = !sinDatos && despacho
+
+  const estadoConexion = fuente && (
+    <span className={`pill ${fuente === 'api' ? 'pill-ok' : 'pill-aviso'}`}
+      title={fuente === 'api' ? `API ${health?.version} · base de datos ${health?.database}` : ''}>
+      {fuente === 'api' ? <CircleCheck size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}
+      {fuente === 'api' ? 'Datos al día' : 'Datos de ejemplo'}
+    </span>
+  )
 
   return (
-    <div className="app">
-      <header className="header">
-        <div>
-          <h1>SolarNexus · Despacho energético</h1>
-          <p>
-            {campus?.campus_name ?? 'Campus UAM'}
-            {despacho?.points?.length ? ` · ${fechaLocal(despacho.points[0].interval_start, tz)}` : ''}
-          </p>
-        </div>
-        <div className="header-actions">
-          {fuente && (
-            <span className="badge" title={fuente === 'api' ? `API ${health?.version} · base de datos ${health?.database}` : ''}>
-              <span className="dot" style={{ background: fuente === 'api' ? 'var(--ok)' : 'var(--warn)' }} />
-              {fuente === 'api' ? 'Conectado a la API' : 'Datos de ejemplo'}
-            </span>
-          )}
-          <button className="btn" onClick={() => setGuiaAbierta(true)} aria-haspopup="dialog">
-            <BookOpen size={16} aria-hidden="true" />Guía
+    <>
+      <Aurora />
+      <a className="saltar" href="#contenido">Saltar al contenido</a>
+
+      <header className="topbar glass-1">
+        <a href="#resumen" className="topbar-marca" aria-label="SolarNexus, ir al inicio"><Logo alto={28} /></a>
+        <nav className={`topbar-nav ${menuAbierto ? 'abierta' : ''}`} id="nav-principal" aria-label="Secciones">
+          {SECCIONES.map((s) => (
+            <a key={s.id} href={`#${s.id}`} onClick={() => setMenuAbierto(false)}>{s.nombre}</a>
+          ))}
+          <button type="button" className="nav-guia" onClick={() => { setMenuAbierto(false); setGuiaAbierta(true) }} aria-haspopup="dialog">
+            <BookOpen size={18} aria-hidden="true" />Guía de uso
+          </button>
+        </nav>
+        <div className="topbar-acciones">
+          {estadoConexion}
+          <button className="btn btn-vidrio ocultar-movil" onClick={() => setGuiaAbierta(true)} aria-haspopup="dialog">
+            <BookOpen size={18} aria-hidden="true" />Guía
           </button>
           <SelectorTema />
-          <button className="btn" onClick={cargar} disabled={estado.cargando}>
-            <RefreshCw size={16} aria-hidden="true" className={estado.cargando ? 'girando' : ''} />
-            {estado.cargando ? 'Cargando…' : 'Actualizar'}
+          <button className="btn btn-vidrio" onClick={cargar} disabled={estado.cargando} aria-busy={estado.cargando}>
+            <RefreshCw size={18} aria-hidden="true" className={estado.cargando ? 'girando' : ''} />
+            <span className="ocultar-movil">{estado.cargando ? 'Actualizando…' : 'Actualizar'}</span>
+          </button>
+          <button className="btn btn-icono solo-movil" aria-expanded={menuAbierto} aria-controls="nav-principal"
+            aria-label={menuAbierto ? 'Cerrar el menú' : 'Abrir el menú'} onClick={() => setMenuAbierto(!menuAbierto)}>
+            {menuAbierto ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           </button>
         </div>
       </header>
       <Guia abierta={guiaAbierta} onCerrar={() => setGuiaAbierta(false)} />
 
-      {estado.error && (
-        <div className="aviso error">
-          <TriangleAlert size={20} aria-hidden="true" />
-          <div><strong>La API respondió con un error</strong>{estado.error}</div>
-        </div>
-      )}
-      {fuente === 'api' && <TarjetaClima weather={weather} error={weatherError} timezone={tz} />}
-
-      {fuente === 'ejemplo' && (
-        <div className="aviso">
-          <WifiOff size={20} aria-hidden="true" />
+      <main className="app" id="contenido">
+        <div className="titulo-pagina" id="resumen">
           <div>
-            <strong>La API no está disponible: se muestran datos de ejemplo.</strong>
-            Levántala desde la raíz del repo con <code>uvicorn solarnexus.api.main:app --reload</code> y pulsa Actualizar.
+            <p className="etiqueta">{campus?.campus_name ?? 'Campus UAM'} · Managua</p>
+            <h1>Despacho energético</h1>
+            <p className="sub">
+              {despacho?.points?.length ? fechaLocal(despacho.points[0].interval_start, tz) : 'Pronóstico y plan de batería de las próximas 24 horas'}
+            </p>
           </div>
         </div>
-      )}
-      {meshError && (
-        <div className="aviso">
-          <Network size={20} aria-hidden="true" />
-          <div><strong>La red mesh no está disponible en este momento.</strong>{meshError}</div>
-        </div>
-      )}
 
-      {estado.cargando && !despacho && <Esqueleto />}
+        {estado.error && (
+          <Aviso tipo="critico" icono={OctagonAlert} titulo="La API respondió con un error" rol="alert">{estado.error}</Aviso>
+        )}
+        {fuente === 'ejemplo' && (
+          <Aviso icono={WifiOff} titulo="La API no está disponible: se muestran datos de ejemplo.">
+            Levántela desde la raíz del repositorio con <code>uvicorn solarnexus.api.main:app --reload</code> y pulse Actualizar.
+          </Aviso>
+        )}
+        {meshError && (
+          <Aviso icono={IconoNodoDC} titulo="La red mesh no está disponible en este momento.">{meshError}</Aviso>
+        )}
 
-      {sinDatos && (
-        <div className="card vacio">
-          <DatabaseZap size={32} aria-hidden="true" />
-          <p>
-            {pronostico
-              ? 'Ya hay un pronóstico, pero todavía no tiene un plan de despacho.'
-              : 'La API está conectada pero todavía no tiene pronósticos ni planes de despacho.'}
-          </p>
-          <button className="btn btn-primary" onClick={sembrar} disabled={ocupado}>
-            <DatabaseZap size={16} aria-hidden="true" />
-            {ocupado ? 'Procesando…' : pronostico ? 'Calcular el despacho del pronóstico' : 'Cargar datos de demostración'}
-          </button>
-        </div>
-      )}
+        {estado.cargando && !despacho && <Esqueleto />}
 
-      {!sinDatos && despacho && (
-        <>
-          <Protagonista franja={horaPico} pico={pico} />
-
-          <section className="card">
-            <div className="card-head">
-              <div>
-                <h2><Sun size={18} aria-hidden="true" />El día del campus</h2>
-                <div className="sub">
-                  El cielo sigue la producción solar prevista; la línea blanca es el consumo y abajo, qué hace el sistema en cada tramo
-                  <Ayuda texto={GLOSARIO.franjaPico} etiqueta="Qué es la franja pico" />
-                </div>
-              </div>
-            </div>
-            <DiaCampus datos={serieDespacho} pico={pico} />
+        {sinDatos && (
+          <section className="vacio glass-1">
+            <span className="vacio-icono"><DatabaseZap size={44} strokeWidth={1.5} aria-hidden="true" /></span>
+            <h2>{pronostico ? 'Hay un pronóstico sin plan de despacho' : 'Aún no hay pronósticos ni planes de despacho'}</h2>
+            <p>
+              {pronostico
+                ? 'Calcule el plan de la batería para el pronóstico guardado.'
+                : 'La API está conectada pero no tiene datos. Cargue la demostración para ver el panel completo.'}
+            </p>
+            <button className="btn btn-primary" onClick={sembrar} disabled={ocupado} aria-busy={ocupado}>
+              {ocupado ? <RefreshCw size={18} aria-hidden="true" className="girando" /> : <DatabaseZap size={18} aria-hidden="true" />}
+              {ocupado ? 'Procesando…' : pronostico ? 'Calcular el despacho' : 'Cargar datos de demostración'}
+            </button>
           </section>
+        )}
 
-          <section className="tiles">
-            <Tile icono={Zap} label="Demanda prevista" valor={kwh(totales.demanda)} unidad="kWh" nota="Total de las primeras 24 horas" />
-            <Tile icono={Sun} label="Generación solar" valor={kwh(totales.pv)} unidad="kWh"
-              nota={`${pct(totales.pv / totales.demanda)} de la demanda · ${kwh(totales.exporta)} kWh exportados`} />
-            <Tile icono={UtilityPole} label="Compra a la red" ayuda={GLOSARIO.sin} valor={kwh(totales.red)} unidad="kWh" nota={`${kwh(redEnPico)} kWh en la franja pico`} />
-            <Tile icono={BatteryCharging} label="Aporte de la batería" ayuda={GLOSARIO.peakShaving} valor={kwh(totales.descarga)} unidad="kWh" nota={`${kwh(bateriaEnPico)} kWh en la franja pico`} />
-          </section>
+        {hayPanel && <Protagonista franja={horaPico} pico={pico} />}
 
-          <div className="grid-2">
-            <section className="card">
+        {fuente === 'api' && <TarjetaClima weather={weather} error={weatherError} timezone={tz} />}
+
+        {hayPanel && (
+          <>
+            <section className="card" aria-labelledby="titulo-dia">
               <div className="card-head">
                 <div>
-                  <h2><ChartLine size={18} aria-hidden="true" />Pronóstico de 24 horas</h2>
-                  <div className="sub">kWh por hora · modelo {pronostico.model_name} v{pronostico.model_version}</div>
-                </div>
-              </div>
-              <GraficoPronostico datos={seriePronostico} pico={pico} />
-            </section>
-
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2><BatteryCharging size={18} aria-hidden="true" />Batería</h2>
-                  <div className="sub">kWh guardados al final de cada hora · termina en {kwh(despacho.final_soc_kwh)} kWh</div>
-                </div>
-              </div>
-              <GraficoBateria datos={serieDespacho} capacidad={despacho.battery_capacity_kwh} minimo={despacho.min_soc_kwh} pico={pico} />
-            </section>
-          </div>
-
-          <section className="card">
-            <div className="card-head">
-              <div>
-                <h2><ChartColumn size={18} aria-hidden="true" />Despacho por hora</h2>
-                <div className="sub">kWh por hora · de dónde sale la energía que consume el campus y en qué modo opera el sistema</div>
-              </div>
-              <button className="toggle" aria-expanded={verTabla} onClick={() => setVerTabla(!verTabla)}>
-                <Table size={16} aria-hidden="true" />{verTabla ? 'Ocultar tabla' : 'Ver tabla'}
-              </button>
-            </div>
-            <GraficoDespacho datos={serieDespacho} pico={pico} />
-            {verTabla && (
-              <div className="tabla-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Hora</th><th>Modo</th><th>Demanda</th><th>Solar</th><th>Red</th>
-                      <th>Carga bat.</th><th>Descarga bat.</th><th>Exporta</th><th>Batería</th>
-                      <th>Prob. <Ayuda texto={GLOSARIO.probMargen} etiqueta="Qué es la probabilidad dentro del margen" /></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {serieDespacho.map((d) => (
-                      <tr key={d.interval_start}>
-                        <td>{d.horaLabel}</td><td>{REGIMENES[d.regimen]?.nombre ?? d.regimen}</td>
-                        <td>{kwh(d.demanda)}</td><td>{kwh(d.pv)}</td><td>{kwh(d.red)}</td><td>{kwh(d.carga)}</td>
-                        <td>{kwh(d.descarga)}</td><td>{kwh(d.exporta)}</td><td>{kwh(d.soc)}</td><td>{pct(d.prob)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div className="sub">Valores en kWh.</div>
-              </div>
-            )}
-            <FormBateria key={JSON.stringify(bateria)} inicial={bateria} onCalcular={recalcular} ocupado={ocupado} />
-            <div className="cambio" role="status" aria-live="polite">
-              {cambio && (
-                <>
-                  <CircleCheck size={16} aria-hidden="true" />
-                  Despacho recalculado. Compra a la red: {kwh(cambio.red[0])} → {kwh(cambio.red[1])} kWh
-                  ({cambio.red[1] - cambio.red[0] >= 0 ? '+' : '−'}{kwh(Math.abs(cambio.red[1] - cambio.red[0]))}) ·
-                  batería: {kwh(cambio.bateria[0])} → {kwh(cambio.bateria[1])} kWh
-                </>
-              )}
-            </div>
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <div>
-                <h2><Activity size={18} aria-hidden="true" />Mediciones recientes</h2>
-                <div className="sub">
-                  {serieMediciones.length
-                    ? `Últimas ${serieMediciones.length} horas registradas en el campus · ahora ${num1(medicion.temperature_c)} °C y ${kwh(medicion.humidity_pct)} % de humedad`
-                    : 'Todavía no hay mediciones registradas'}
-                </div>
-              </div>
-            </div>
-            {serieMediciones.length > 0 && (
-              <div className="grid-2 interno">
-                <div>
-                  <h3>Consumo y solar (kWh)</h3>
-                  <GraficoMedicionesEnergia datos={serieMediciones} />
-                </div>
-                <div>
-                  <h3>Temperatura (°C)</h3>
-                  <GraficoTemperatura datos={serieMediciones} />
-                </div>
-              </div>
-            )}
-          </section>
-
-          {mesh && (
-            <section className="card">
-              <div className="card-head">
-                <div>
-                  <h2><Network size={18} aria-hidden="true" />Red mesh DC<Ayuda texto={GLOSARIO.redMesh} etiqueta="Qué es la red mesh DC" /></h2>
+                  <h2 id="titulo-dia"><IconoSol size={20} aria-hidden="true" />El día del campus</h2>
                   <div className="sub">
-                    Intercambio directo entre edificios (red de ejemplo) · costo del intervalo ${mesh.total_cost.toFixed(2)} ·
-                    λ = precio sombra<Ayuda texto={GLOSARIO.precioSombra} etiqueta="Qué es el precio sombra" />
+                    El cielo sigue la producción solar prevista; la línea blanca es el consumo y abajo, qué hace el sistema en cada tramo
+                    <Ayuda texto={GLOSARIO.franjaPico} etiqueta="Qué es la franja pico" />
                   </div>
                 </div>
               </div>
-              <RedMesh red={RED_MESH_DEFECTO} resultado={mesh} />
+              <DiaCampus datos={serieDespacho} pico={pico} />
             </section>
-          )}
-        </>
-      )}
+
+            <section className="tiles" aria-label="Totales de las próximas 24 horas">
+              <Tile icono={Zap} label="Demanda prevista" valor={kwh(totales.demanda)} unidad="kWh" nota="Total de las primeras 24 horas" />
+              <Tile icono={IconoSol} color="var(--color-data-solar)" label="Generación solar" valor={kwh(totales.pv)} unidad="kWh"
+                nota={`${pct(totales.pv / totales.demanda)} de la demanda · ${kwh(totales.exporta)} kWh exportados`} />
+              <Tile icono={IconoTorreRed} color="var(--color-data-grid)" label="Compra a la red" ayuda={GLOSARIO.sin} valor={kwh(totales.red)} unidad="kWh"
+                nota={`${kwh(redEnPico)} kWh en la franja pico`} />
+              <Tile icono={IconoBateriaCargando} color="var(--color-data-battery)" label="Aporte de la batería" ayuda={GLOSARIO.peakShaving}
+                valor={kwh(totales.descarga)} unidad="kWh" nota={`${kwh(bateriaEnPico)} kWh en la franja pico`} />
+            </section>
+
+            <div className="grid-2" id="pronostico">
+              <section className="card" aria-labelledby="titulo-pronostico">
+                <div className="card-head">
+                  <div>
+                    <h2 id="titulo-pronostico"><IconoPronostico size={20} aria-hidden="true" />Pronóstico de 24 horas</h2>
+                    <div className="sub">kWh por hora · modelo {pronostico.model_name} v{pronostico.model_version}</div>
+                  </div>
+                </div>
+                <GraficoPronostico datos={seriePronostico} pico={pico} />
+              </section>
+
+              <section className="card" aria-labelledby="titulo-bateria">
+                <div className="card-head">
+                  <div>
+                    <h2 id="titulo-bateria"><IconoBateriaCargando size={20} aria-hidden="true" />Batería</h2>
+                    <div className="sub">kWh guardados al final de cada hora · termina en {kwh(despacho.final_soc_kwh)} kWh</div>
+                  </div>
+                </div>
+                <GraficoBateria datos={serieDespacho} capacidad={despacho.battery_capacity_kwh} minimo={despacho.min_soc_kwh} pico={pico} />
+              </section>
+            </div>
+
+            <section className="card" id="despacho" aria-labelledby="titulo-despacho">
+              <div className="card-head">
+                <div>
+                  <h2 id="titulo-despacho"><ChartColumn size={20} aria-hidden="true" />Despacho por hora</h2>
+                  <div className="sub">kWh por hora · de dónde sale la energía que consume el campus y en qué modo opera el sistema</div>
+                </div>
+                <button className="btn btn-secundario" aria-expanded={verTabla} onClick={() => setVerTabla(!verTabla)}>
+                  <Table size={18} aria-hidden="true" />{verTabla ? 'Ocultar tabla' : 'Ver tabla'}
+                </button>
+              </div>
+              <GraficoDespacho datos={serieDespacho} pico={pico} />
+              {verTabla && (
+                <div className="tabla-scroll">
+                  <table>
+                    <caption className="solo-lectores">Despacho por hora, valores en kWh</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Hora</th><th scope="col">Modo</th><th scope="col">Demanda</th><th scope="col">Solar</th><th scope="col">Red</th>
+                        <th scope="col">Carga bat.</th><th scope="col">Descarga bat.</th><th scope="col">Exporta</th><th scope="col">Batería</th>
+                        <th scope="col">Prob. <Ayuda texto={GLOSARIO.probMargen} etiqueta="Qué es la probabilidad dentro del margen" /></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {serieDespacho.map((d) => {
+                        const r = REGIMENES[d.regimen]
+                        return (
+                          <tr key={d.interval_start}>
+                            <td className="mono">{d.horaLabel}</td>
+                            <td><span className={`chip chip-${r?.tono ?? 'auto'}`}>{r?.corto ?? d.regimen}</span></td>
+                            <td>{kwh(d.demanda)}</td><td>{kwh(d.pv)}</td><td>{kwh(d.red)}</td><td>{kwh(d.carga)}</td>
+                            <td>{kwh(d.descarga)}</td><td>{kwh(d.exporta)}</td><td>{kwh(d.soc)}</td><td>{pct(d.prob)}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                  <div className="sub">Valores en kWh.</div>
+                </div>
+              )}
+              <FormBateria key={JSON.stringify(bateria)} inicial={bateria} onCalcular={recalcular} ocupado={ocupado} />
+              <div className="cambio" role="status" aria-live="polite">
+                {cambio && (
+                  <>
+                    <CircleCheck size={18} aria-hidden="true" />
+                    Despacho recalculado. Compra a la red: {kwh(cambio.red[0])} → {kwh(cambio.red[1])} kWh
+                    ({cambio.red[1] - cambio.red[0] >= 0 ? '+' : '−'}{kwh(Math.abs(cambio.red[1] - cambio.red[0]))}) ·
+                    batería: {kwh(cambio.bateria[0])} → {kwh(cambio.bateria[1])} kWh
+                  </>
+                )}
+              </div>
+            </section>
+
+            <section className="card" id="mediciones" aria-labelledby="titulo-mediciones">
+              <div className="card-head">
+                <div>
+                  <h2 id="titulo-mediciones"><Activity size={20} aria-hidden="true" />Mediciones recientes</h2>
+                  <div className="sub">
+                    {serieMediciones.length
+                      ? `Últimas ${serieMediciones.length} horas registradas en el campus · ahora ${num1(medicion.temperature_c)} °C y ${kwh(medicion.humidity_pct)} % de humedad`
+                      : 'Todavía no hay mediciones registradas'}
+                  </div>
+                </div>
+              </div>
+              {serieMediciones.length > 0 && (
+                <div className="grid-2 interno">
+                  <div>
+                    <h3>Consumo y solar <span className="mono sub">kWh</span></h3>
+                    <GraficoMedicionesEnergia datos={serieMediciones} />
+                  </div>
+                  <div>
+                    <h3>Temperatura <span className="mono sub">°C</span></h3>
+                    <GraficoTemperatura datos={serieMediciones} />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {mesh && (
+              <section className="card" id="red-dc" aria-labelledby="titulo-mesh">
+                <div className="card-head">
+                  <div>
+                    <h2 id="titulo-mesh"><IconoNodoDC size={20} aria-hidden="true" />Red mesh DC<Ayuda texto={GLOSARIO.redMesh} etiqueta="Qué es la red mesh DC" /></h2>
+                    <div className="sub">
+                      Intercambio directo entre edificios (red de ejemplo) · costo del intervalo {usd(mesh.total_cost)} ·
+                      λ = precio sombra<Ayuda texto={GLOSARIO.precioSombra} etiqueta="Qué es el precio sombra" />
+                    </div>
+                  </div>
+                </div>
+                <RedMesh red={RED_MESH_DEFECTO} resultado={mesh} />
+              </section>
+            )}
+          </>
+        )}
+
+        {hayPanel && horaPico.length > 0 && redEnPico > 0.5 && (
+          <Aviso icono={IconoAlertaPico} titulo={`Aún se compran ${kwh(redEnPico)} kWh a la red en la franja pico.`}>
+            Pruebe una batería con más capacidad o potencia en el formulario de Despacho por hora.
+          </Aviso>
+        )}
+      </main>
 
       <footer className="pie">
-        {pronostico?.generated_at
-          ? `Pronóstico generado el ${new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(pronostico.generated_at))}`
-          : 'Sin pronóstico cargado'}
-        {' · '}Datos {fuente === 'api' ? 'de la API' : 'de ejemplo'} · SolarNexus-EDA-UAM
+        <div className="pie-marca"><Logo alto={24} /><span>Pronóstico energético del campus · Managua</span></div>
+        <p className="mono">
+          {pronostico?.generated_at
+            ? `Pronóstico generado el ${new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium', timeStyle: 'short', timeZone: tz }).format(new Date(pronostico.generated_at))}`
+            : 'Sin pronóstico cargado'}
+          {' · '}Datos {fuente === 'api' ? 'de la API' : 'de ejemplo'}
+        </p>
       </footer>
-    </div>
+    </>
   )
 }

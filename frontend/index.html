@@ -1,16 +1,19 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SolarNexus · Dashboard</title>
+    <meta name="theme-color" content="#0A1022" />
+    <title>SolarNexus · Despacho energético</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <script>
-      // Aplica el tema elegido (claro/oscuro) antes de pintar, para evitar un parpadeo.
+      // Tema oscuro por defecto (manual de marca); el claro solo si el usuario lo eligió. Se aplica antes de pintar.
       try {
-        const tema = localStorage.getItem('solarnexus-tema')
-        if (tema === 'light' || tema === 'dark') document.documentElement.dataset.theme = tema
-      } catch { /* sin localStorage: se usa el tema del sistema */ }
+        if (localStorage.getItem('solarnexus-tema') === 'light') document.documentElement.dataset.theme = 'light'
+      } catch { /* sin localStorage: se queda el oscuro */ }
     </script>
   </head>
   <body>

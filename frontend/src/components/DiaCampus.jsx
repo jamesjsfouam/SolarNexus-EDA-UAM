@@ -42,10 +42,11 @@ export function Tramos({ datos, className = '' }) {
   )
 }
 
-// Color del cielo según la fracción de la producción solar máxima: noche → amanecer → mediodía.
-const NOCHE = [27, 35, 64]
-const ALBA = [224, 136, 74]
-const DIA = [255, 211, 110]
+// Color del cielo según la fracción de la producción solar máxima, con la paleta aurora del manual:
+// noche azul noche → amanecer índigo → mediodía ámbar.
+const NOCHE = [17, 24, 43]
+const ALBA = [99, 102, 241]
+const DIA = [245, 184, 61]
 const mezcla = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
 function cielo(f) {
   const rgb = f < 0.35 ? mezcla(NOCHE, ALBA, f / 0.35) : mezcla(ALBA, DIA, (f - 0.35) / 0.65)

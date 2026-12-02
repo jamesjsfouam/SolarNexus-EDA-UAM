@@ -2,11 +2,12 @@ import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceArea,
   ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { GLOSARIO, kwh, pct, REGIMENES } from '../formato.js'
+import { GLOSARIO, kwh, num1, pct, REGIMENES } from '../formato.js'
 import Ayuda from './Ayuda.jsx'
 import { Tramos } from './DiaCampus.jsx'
 
-const EJE = { stroke: 'var(--text-2)', fontSize: 12 }
+// Manual de marca, p. 39: etiquetas de eje en Geist Mono 11 px, sin línea de eje en Y, rejilla recesiva.
+const EJE = { fill: 'var(--text-2)', fontSize: 11, fontFamily: 'var(--font-mono)' }
 // El eje X usa la posición del intervalo (slot), no la hora: así un horizonte que cruza la
 // medianoche o que no empieza a las 0 h se dibuja en orden.
 const ejeX = (datos) => ({
@@ -215,11 +216,11 @@ export function GraficoTemperatura({ datos }) {
         <YAxis {...ejeY} tickFormatter={(v) => `${v}°`} domain={['dataMin - 2', 'dataMax + 2']} allowDecimals={false} />
         <Tooltip cursor={{ stroke: 'var(--text-2)', strokeDasharray: '3 3' }} content={
           <TooltipMedicion filas={[
-            { nombre: 'Temperatura', color: 'var(--accent)', valor: (d) => `${d.temp.toFixed(1)} °C` },
+            { nombre: 'Temperatura', color: 'var(--color-data-extra)', valor: (d) => `${num1(d.temp)} °C` },
             { nombre: 'Humedad', valor: (d) => `${Math.round(d.hum)} %` },
           ]} />
         } />
-        <Line dataKey="temp" stroke="var(--accent)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+        <Line dataKey="temp" stroke="var(--color-data-extra)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   )

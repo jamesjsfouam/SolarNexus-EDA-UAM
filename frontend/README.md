@@ -69,9 +69,19 @@ npm run preview
 
 ## Diseño
 
-- Íconos de [`lucide-react`](https://lucide.dev) (los mismos que usa shadcn/ui).
-- Paleta de los gráficos validada para daltonismo; contrastes de texto y controles
-  con WCAG AA en modo claro y oscuro (`src/index.css`).
+El dashboard sigue el **manual de marca SolarNexus v1.0** ([`../marca/README.md`](../marca/README.md)).
+
+- Tokens: `src/main.jsx` importa `../marca/tokens/solarnexus.css` (fuente única); `src/index.css`
+  solo los usa. No se escriben hex sueltos en los componentes.
+- Tema oscuro por defecto; el claro se elige en el selector y se recuerda en el navegador.
+- Fondo aurora, cabecera fija de vidrio y gráficos sobre placa opaca (`.card`); vidrio
+  nivel 2 para tarjetas que no son gráficos (`.vidrio`).
+- Logo e iconos propios del dominio en `src/components/Marca.jsx` e `IconosMarca.jsx`;
+  el resto de iconos, de [`lucide-react`](https://lucide.dev).
+- Cifras en formato es-NI (`1.655.940`, `0,95`) y tabulares en KPI y tablas.
+- Colores de datos con significado fijo: demanda, red, solar, batería; chips de régimen
+  según el manual. Contrastes WCAG AA en ambos temas.
+- `vite.config.js` permite servir `../marca` en desarrollo (`server.fs.allow`).
 
 ## Clima
 
