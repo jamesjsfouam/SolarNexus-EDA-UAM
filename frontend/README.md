@@ -72,3 +72,9 @@ npm run preview
 - Íconos de [`lucide-react`](https://lucide.dev) (los mismos que usa shadcn/ui).
 - Paleta de los gráficos validada para daltonismo; contrastes de texto y controles
   con WCAG AA en modo claro y oscuro (`src/index.css`).
+
+## Clima
+
+El dashboard consulta `GET /api/v1/weather` a través del proxy de Vite. No se
+necesita una clave de Open-Meteo. Si el servicio meteorológico no responde,
+el resto del dashboard sigue disponible y muestra un aviso no bloqueante.

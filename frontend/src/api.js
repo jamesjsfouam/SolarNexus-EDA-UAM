@@ -75,7 +75,7 @@ const notFoundToNull = (err) => {
 export async function cargarDashboard() {
   try {
     const health = await request('/health')
-    const [campus, mediciones, pronostico, despacho, meshResult] = await Promise.all([
+    const [campus, mediciones, pronostico, despacho, meshResult, weatherResult] = await Promise.all([
       request('/campus'),
       request('/measurements?limit=48'), // llegan de la más reciente a la más antigua
       request('/forecasts/latest').catch(notFoundToNull),
@@ -84,10 +84,12 @@ export async function cargarDashboard() {
       request('/mesh/solve', { method: 'POST', body: RED_MESH_DEFECTO })
         .then((mesh) => ({ mesh, meshError: null }))
         .catch((err) => ({ mesh: null, meshError: err.message })),
+      request('/weather').then((weather) => ({ weather, weatherError: null }))
+        .catch((err) => ({ weather: null, weatherError: err.message })),
     ])
     mediciones.reverse()
     return {
-      fuente: 'api', health, campus, medicion: mediciones.at(-1) ?? null, mediciones, pronostico, despacho, ...meshResult,
+      fuente: 'api', health, campus, medicion: mediciones.at(-1) ?? null, mediciones, pronostico, despacho, ...meshResult, ...weatherResult,
     }
   } catch (err) {
     if (err instanceof ApiError) throw err // la API respondió con un error real
