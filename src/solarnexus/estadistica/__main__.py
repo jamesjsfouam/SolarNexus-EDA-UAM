@@ -4,9 +4,11 @@
     python -m solarnexus.estadistica validar --csv datos.csv --desde 2025-10-09
     python -m solarnexus.estadistica pronosticar --fecha 2026-11-03 --salida pronostico.json
     python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --enviar
+    python -m solarnexus.estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx --destino http://localhost:8000
 
-Fuentes de datos: --csv (formato de solarnexus.datos), --api (backend, GET /api/v1/measurements)
-o, si no se indica ninguna, el año sintético de demostración.
+Fuentes de datos: --csv (formato de solarnexus.datos), --excel (.xlsx con las mismas columnas,
+hoja «Mediciones»), --api (backend, GET /api/v1/measurements) o, si no se indica ninguna,
+el año sintético de demostración.
 """
 
 from __future__ import annotations
@@ -32,10 +34,13 @@ REJILLA_TB = range(22, 31)
 
 
 def _cargar(args) -> tuple[datos.SerieCampus, str]:
-    if args.csv and args.api:
-        raise SystemExit("Usa --csv o --api, no ambos")
+    excel = getattr(args, "excel", None)
+    if sum(bool(x) for x in (args.csv, excel, args.api)) > 1:
+        raise SystemExit("Usa solo una fuente: --csv, --excel o --api")
     if args.csv:
         serie, origen = datos.cargar_csv(Path(args.csv).read_text(encoding="utf-8"), clima_opcional=True), "csv"
+    elif excel:
+        serie, origen = datos.cargar_excel(Path(excel), hoja=args.hoja, clima_opcional=True), "excel"
     elif args.api:
         serie, origen = leer_mediciones(args.api), "api"
     else:
@@ -242,8 +247,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="solarnexus.estadistica", description="Validación y pronóstico del modelo 3P")
     sub = ap.add_subparsers(dest="comando", required=True)
 
+    def excel(p):
+        p.add_argument("--excel", help="Excel .xlsx con las mismas columnas que el CSV (hoja «Mediciones»)")
+        p.add_argument("--hoja", default=datos.HOJA_EXCEL, help="hoja del Excel que se lee (por defecto «Mediciones»)")
+
     def comunes(p):
         p.add_argument("--csv", help="CSV horario (fecha,temperatura,humedad,actividad,area,consumo,pv)")
+        excel(p)
         p.add_argument("--api", help="URL base del backend, p. ej. http://localhost:8000")
         p.add_argument("--desde", help="descartar datos anteriores a esta fecha (quiebre estructural)")
         p.add_argument("--dias", type=int, default=28, help="días del backtest (por defecto 28)")
@@ -271,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
 
     x = sub.add_parser("exportar", help="exportar los datos a CSV para el análisis en R")
     x.add_argument("--csv", help="CSV de entrada")
+    excel(x)
     x.add_argument("--api", help="URL base del backend")
     x.add_argument("--desde", help="descartar datos anteriores a esta fecha")
     x.add_argument("--lat", type=float, default=fuentes.LAT_UAM)
@@ -280,7 +291,8 @@ def main(argv: list[str] | None = None) -> int:
     x.set_defaults(func=cmd_exportar)
 
     s = sub.add_parser("subir", help="subir el historial (CSV) al backend, completando antes el clima")
-    s.add_argument("--csv", help="CSV horario de la UAM (sin --csv se suben los datos de demostración)")
+    s.add_argument("--csv", help="CSV horario de la UAM (sin --csv ni --excel se suben los datos de demostración)")
+    excel(s)
     s.add_argument("--destino", required=True, help="URL base del backend, p. ej. http://localhost:8000")
     s.add_argument("--desde", help="subir solo desde esta fecha")
     s.add_argument("--etiqueta", default="solarnexus-estadistica", help="valor del campo source de cada medición")

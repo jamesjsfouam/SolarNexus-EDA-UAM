@@ -277,6 +277,30 @@ python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --envia
 | Integración | Cliente HTTP sin dependencias: pagina `GET /api/v1/measurements` (humedad % → fracción, actividad 0 → 0,01) y envía el pronóstico. Si el backend tiene clave, se toma de la variable `SOLARNEXUS_API_KEY` y se envía como `X-API-Key` (solo al backend, nunca a Open-Meteo ni a NASA POWER). `python -m solarnexus.estadistica subir --csv historial.csv --destino URL` carga el historial al backend completando antes el clima. La prueba `tests/test_integracion_backend.py` recorre el flujo completo contra la API real. |
 | Clima | Sin datos de Copérnico: `--clima open-meteo` (pronóstico; el backtest usa sus pronósticos pasados), `open-meteo-archivo` (ERA5) o `nasa-power`. Con `--kwp` la PV se estima con la radiación de la fuente. `python -m solarnexus.estadistica clima` descarga la serie a CSV. |
 | Historial sin clima | El CSV o la API de la UAM **no necesitan** `temperatura` ni `humedad`: las horas vacías se completan con ERA5 de Open-Meteo, después con sus pronósticos archivados (días recientes) y por último con NASA POWER (`--clima-historial`). Los valores medidos de Copérnico, cuando existan, nunca se sustituyen. |
+| Excel | `--excel archivo.xlsx` (en `validar`, `pronosticar`, `exportar` y `subir`) lee la hoja «Mediciones» con las mismas columnas que el CSV; la fecha puede ser una celda de fecha de Excel. Pasa por las mismas validaciones que el CSV. Requiere `pip install -e ".[excel]"`. |
+
+#### Datos que hay que importar
+
+Una fila por hora (hora local de Managua), en CSV o en Excel:
+
+| Columna | Qué es | Unidad | Obligatoria |
+|---|---|---|---|
+| `fecha` | Inicio de la hora | `AAAA-MM-DD HH:00` | Sí |
+| `temperatura` | Temperatura exterior | °C | Sí (o se completa con APIs) |
+| `humedad` | Humedad relativa | % o fracción 0–1 | Sí (o se completa con APIs) |
+| `actividad` | Índice de actividad académica (1 = campus lleno, ~0,05 = cerrado) | 0–1 | Sí |
+| `area` | Área climatizada en uso | m² | Sí |
+| `consumo` | Energía consumida por el campus en esa hora | kWh | Sí |
+| `pv` | Energía generada por la planta solar en esa hora | kWh | No |
+
+`datos_demo/consumo_campus_365_dias.xlsx` es un ejemplo de 365 días simulados (8.760 horas, del 2 de diciembre de 2025 al 1 de diciembre de 2026) con el simulador del proyecto: clima de Managua, calendario académico con vacaciones, generación solar y consumo del modelo 3P. Para cargarlo y obtener el pronóstico del día siguiente:
+
+```bash
+python -m solarnexus.estadistica subir --excel datos_demo/consumo_campus_365_dias.xlsx --destino http://localhost:8000
+python -m solarnexus.estadistica pronosticar --api http://localhost:8000 --enviar
+```
+
+Después, en el dashboard, «Calcular el despacho» genera el plan de batería de ese pronóstico.
 
 > [!IMPORTANT]
 > Con los datos de demostración, la probabilidad sin calibrar promete ~95–99 % de aciertos dentro del margen, pero en el backtest solo se cumple el 62–70 %: al pronosticar con regresores esperados el modelo es demasiado confiado ($k \approx 2{,}2$–$2{,}4$). Sin calibrar, la compuerta de exportación (≥ 95 %) autorizaría decisiones que no son seguras.
